@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { isStoredTourPanoramaUrl, tourAssetFileName } from '../src/tour-panorama-storage';
 
 async function startTour(page: Page, sceneId: string) {
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -42,17 +43,21 @@ test('Phuang Saed doorway enters and returns through the panorama arrows', async
 test('floor 4 samples load on demand and return to the unchanged main scene', async ({ page }, testInfo) => {
   const requests: string[] = [];
   page.on('request', (request) => {
-    if (request.url().includes('/mainimages/')) requests.push(new URL(request.url()).pathname);
+    const url = request.url();
+    if (new URL(url).pathname.startsWith('/mainimages/') || isStoredTourPanoramaUrl(url)) {
+      requests.push(tourAssetFileName(url));
+    }
   });
   await startTour(page, 'fitmFloor4Point4');
   if ((page.viewportSize()?.width ?? 0) <= 1024) {
     await page.locator('.compact-tour-dock button').first().click();
   }
   const titleBefore = await page.locator('#scene-title').textContent();
-  const mainPanorama = '/mainimages/temp-faculty-floor4-4.jpg';
+  const mainPanorama = 'temp-faculty-floor4-4.jpg';
   const mainRequests = requests.filter((url) => url === mainPanorama).length;
-  const classroomPath = '/mainimages/temp-faculty-floor4-4-20.jpg';
-  const laboratoryPath = '/mainimages/temp-faculty-floor4-4-01A.jpg';
+  expect(mainRequests).toBeGreaterThan(0);
+  const classroomPath = 'temp-faculty-floor4-4-20.jpg';
+  const laboratoryPath = 'temp-faculty-floor4-4-01A.jpg';
   expect(requests).not.toContain(classroomPath);
   expect(requests).not.toContain(laboratoryPath);
   const trigger = page.getByRole('button', { name: /ห้องเรียนตัวอย่าง|Sample classrooms/ });

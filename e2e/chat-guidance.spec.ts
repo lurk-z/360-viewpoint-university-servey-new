@@ -114,6 +114,9 @@ test('retry after unavailable data preserves the profile and original conversati
   await expect(page.locator('.tour-chat__message').last()).toContainText('โหลดข้อมูลหลักสูตรไม่ได้');
   await expect(form).toHaveCount(0);
   const failedRequest = requests.at(-1);
+  expect(failedRequest?.locale).toBe('th');
+  await page.getByRole('button', { name: 'En', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'En', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await page.locator('.tour-chat__retry').click();
   await expect(page.locator('.tour-chat__careers')).toBeVisible();
   expect(requests.at(-1)).toEqual(failedRequest);

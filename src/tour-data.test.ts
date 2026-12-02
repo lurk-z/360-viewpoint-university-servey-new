@@ -284,7 +284,6 @@ describe('tour configuration', () => {
     const edges = getSceneEdges().map(({ from, to }) => [from, to].sort().join(':')).sort();
     const baselineEdges = [
       'campusRoad1:memorialPlaza',
-      'campusRoad1:vallayaHotel',
       'campusRoad1:campusRoad2',
       'campusRoad2:vallayaHotel',
       'campusRoad2:campusRoad3',

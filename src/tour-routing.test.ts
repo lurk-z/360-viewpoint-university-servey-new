@@ -40,6 +40,12 @@ describe('guided tour routing', () => {
     }
   });
 
+  it('routes between the memorial road and Villa Wichalai Hotel via campus road point 2', () => {
+    const outward = ['campusRoad1', 'campusRoad2', 'vallayaHotel'] as const;
+    expect(findShortestTourPath('campusRoad1', 'vallayaHotel')).toEqual(outward);
+    expect(findShortestTourPath('vallayaHotel', 'campusRoad1')).toEqual([...outward].reverse());
+  });
+
   it('returns one scene when the visitor is already at the destination', () => {
     expect(findShortestTourPath('entrance', 'entrance')).toEqual(['entrance']);
   });

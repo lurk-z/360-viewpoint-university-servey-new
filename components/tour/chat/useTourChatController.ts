@@ -1,20 +1,12 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import type { ChatConversationContext, ChatResponse, ChatSuggestedReply, ChatTurn, RecommendationProfile } from '../../../src/chat';
+import type { ChatConversationContext, ChatRequest, ChatResponse, ChatSuggestedReply, RecommendationProfile } from '../../../src/chat';
 import { detectPersonalData } from '../../../src/chat-privacy';
 import { resolveInfoHotspot, resolveTourScene, type PublicContentSnapshot } from '../../../src/content';
 import { message } from '../../../src/i18n';
 import { getInfoHotspots, getScene, localize, type Locale, type SceneId } from '../../../src/tour-data';
 import type { DisplayMessage } from './types';
-
-interface LastRequest {
-  readonly question: string;
-  readonly profile?: RecommendationProfile;
-  readonly selectedSceneId?: SceneId;
-  readonly context?: ChatConversationContext;
-  readonly history: readonly ChatTurn[];
-}
 
 export default function useTourChatController({ locale, sceneId, content, getViewYaw }: {
   readonly locale: Locale;
@@ -34,7 +26,7 @@ export default function useTourChatController({ locale, sceneId, content, getVie
   const abortControllerRef = useRef<AbortController | null>(null);
   const sendingRef = useRef(false);
   const lastSentAtRef = useRef(0);
-  const [lastRequest, setLastRequest] = useState<LastRequest | null>(null);
+  const [lastRequest, setLastRequest] = useState<ChatRequest | null>(null);
   const scene = resolveTourScene(getScene(sceneId), content);
   const sceneHotspots = useMemo(() => (
     getInfoHotspots(scene).map((hotspot) => resolveInfoHotspot(hotspot, content))
@@ -116,12 +108,20 @@ export default function useTourChatController({ locale, sceneId, content, getVie
     lastSentAtRef.current = Date.now();
     sendingRef.current = true;
     const userMessage: DisplayMessage = { id: nextMessageId.current++, role: 'user', text: value };
-    const history = retry && lastRequest ? lastRequest.history
-      : messages.slice(-6).map(({ role, text }) => ({ role, text: text.slice(0, 1000) }));
-    const context = retry ? lastRequest?.context : buildConversationContext();
+    // A retry must replay the submitted context even if the tour moved meanwhile.
+    const request: ChatRequest = retry && lastRequest ? lastRequest : {
+      message: value,
+      locale,
+      sceneId,
+      history: messages.slice(-6).map(({ role, text }) => ({ role, text: text.slice(0, 1000) })),
+      viewYaw: getViewYaw?.(),
+      conversationContext: buildConversationContext(),
+      recommendationProfile: profile,
+      selectedTourSceneId: selectedSceneId
+    };
     if (!retry) setMessages((current) => [...current, userMessage]);
     setInput('');
-    setLastRequest({ question: value, profile, selectedSceneId, context, history });
+    setLastRequest(request);
     setLoading(true);
     const controller = new AbortController();
     abortControllerRef.current = controller;
@@ -130,16 +130,7 @@ export default function useTourChatController({ locale, sceneId, content, getVie
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         signal: controller.signal,
-        body: JSON.stringify({
-          message: value,
-          locale,
-          sceneId,
-          history,
-          viewYaw: getViewYaw?.(),
-          conversationContext: context,
-          recommendationProfile: profile,
-          selectedTourSceneId: selectedSceneId
-        })
+        body: JSON.stringify(request)
       });
       if (!response.ok) {
         const body = await response.json().catch(() => ({})) as { error?: string };

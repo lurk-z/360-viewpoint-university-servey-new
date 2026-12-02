@@ -70,6 +70,8 @@ describe('live update integration', () => {
     expect(actions).toContain('preserveCurrentNavigation(submittedStructure, current.draft)');
     expect(actions).toContain('preserveCurrentNavigation(restoredStructure, current.draft)');
     expect(importRoute).toContain('preserveCurrentNavigation');
+    expect(importRoute).toContain('revalidateTag(TOUR_STRUCTURE_CACHE_TAG, { expire: 0 })');
+    expect(importRoute).not.toContain('updateTag(');
   });
 
   it('keeps development tools off the panorama until opened from the control rail', () => {

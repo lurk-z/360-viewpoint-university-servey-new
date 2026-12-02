@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { updateTag } from 'next/cache';
+import { revalidateTag } from 'next/cache';
 import { createAdminSupabaseClient } from '../../../../../lib/supabase/admin';
 import {
   activityDataSchema, facultyDataSchema, hotspotDataSchema, programDataSchema
@@ -115,7 +115,7 @@ export async function POST(request: Request) {
       if (error) return Response.json({ error: 'นำเข้าโครงสร้างทัวร์ไม่สำเร็จ' }, { status: 500 });
       if (!updated) return Response.json({ error: 'มีผู้ดูแลบันทึกโครงสร้างใหม่ระหว่าง Import กรุณาตรวจตัวอย่างอีกครั้ง' }, { status: 409 });
       tourResult = 'imported';
-      updateTag(TOUR_STRUCTURE_CACHE_TAG);
+      revalidateTag(TOUR_STRUCTURE_CACHE_TAG, { expire: 0 });
     }
   }
   await writeAdminAuditLog({ actorId: session.userId, action: commit ? 'import-backup' : 'preview-import', entityKind: 'backup', summary: { result, tourResult } });

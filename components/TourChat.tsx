@@ -131,7 +131,7 @@ export default function TourChat({
             <button
               className="tour-chat__retry"
               type="button"
-              onClick={() => void sendQuestion(lastRequest.question, lastRequest.profile, true, lastRequest.selectedSceneId)}
+              onClick={() => void sendQuestion(lastRequest.message, lastRequest.recommendationProfile, true, lastRequest.selectedTourSceneId)}
             >
               {locale === 'th' ? 'ลองใหม่' : 'Try again'}
             </button>

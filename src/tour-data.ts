@@ -1571,7 +1571,7 @@ const legacyTourSceneDefinitions = [
     initialView: { yaw: -45, pitch: 1, zoom: 24 },
     mapPosition: { x: 252, y: 183 },
     hotspots: [
-      { id: 'female-dormitory-minimart-to-dormitory-1', type: 'scene', target: 'femaleDormitory1', yaw: 180, pitch: -3 },
+      { id: 'female-dormitory-minimart-to-dormitory-1', type: 'scene', target: 'femaleDormitory1', yaw: 90, pitch: -3 },
       { id: 'female-dormitory-minimart-to-dormitory-road', type: 'scene', target: 'dormitoryRoad', yaw: 0, pitch: -3 },
       { id: 'female-dormitory-minimart-info', type: 'info', yaw: -65, pitch: 2 },
       { id: 'female-dormitory-minimart-motorcycle-parking-info', type: 'info', yaw: 15, pitch: 0 }
@@ -1607,7 +1607,7 @@ const legacyTourSceneDefinitions = [
     mapPosition: { x: 269, y: 204 },
     mapLandmark: true,
     hotspots: [
-      { id: 'female-dormitory-2-to-dormitory-road', type: 'scene', target: 'dormitoryRoad', yaw: 180, pitch: -3 },
+      { id: 'female-dormitory-2-to-dormitory-road', type: 'scene', target: 'dormitoryRoad', yaw: -100, pitch: -3 },
       { id: 'female-dormitory-2-info', type: 'info', yaw: 0, pitch: 8 },
       { id: 'female-dormitory-2-mixed-parking-info', type: 'info', yaw: -120, pitch: 0 }
     ]
