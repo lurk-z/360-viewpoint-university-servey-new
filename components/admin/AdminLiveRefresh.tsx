@@ -23,15 +23,14 @@ export default function AdminLiveRefresh({ children }: { readonly children: Reac
 
   useEffect(() => {
     const syncDirtyState = (): void => {
-      const nextDirty = Boolean(rootRef.current?.querySelector('.admin-form[data-admin-dirty="true"]'));
+      const nextDirty = Boolean(rootRef.current?.querySelector('.admin-form[data-admin-dirty="true"], [data-admin-structure-dirty="true"]'));
       dirtyRef.current = nextDirty;
       setDirty(nextDirty);
     };
     const settled = (): void => {
       rootRef.current?.querySelectorAll<HTMLElement>('.admin-form[data-admin-dirty="true"]')
         .forEach((form) => form.removeAttribute('data-admin-dirty'));
-      dirtyRef.current = false;
-      setDirty(false);
+      syncDirtyState();
       setUpdateWaiting(false);
     };
     window.addEventListener(ADMIN_ACTION_SETTLED_EVENT, settled);

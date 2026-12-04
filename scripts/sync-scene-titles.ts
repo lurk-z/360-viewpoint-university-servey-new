@@ -1,9 +1,12 @@
 import { createClient } from '@supabase/supabase-js';
+import { refuseLegacyTourWrite } from './tour-admin-only.ts';
 import {
   mergeSceneTitleRenames,
   SceneTitleSyncConflictError
 } from '../src/tour-scene-titles.ts';
 import { tourStructureDataSchema } from '../src/tour-structure.ts';
+
+refuseLegacyTourWrite();
 
 try {
   process.loadEnvFile('.env.local');

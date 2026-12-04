@@ -52,7 +52,7 @@ describe('live update integration', () => {
     expect(map).not.toContain('getTourStructureSignature()');
   });
 
-  it('provides a development click-preview-copy tool and locks Admin navigation editing', () => {
+  it('allows Admin navigation editing without a development overlay on database snapshots', () => {
     const app = source('components/TourApp.tsx');
     const viewer = source('components/TourViewer.tsx');
     const positioner = source('components/DevelopmentArrowPositioner.tsx');
@@ -60,17 +60,18 @@ describe('live update integration', () => {
     const actions = [source('app/admin/actions/content.ts'), source('app/admin/actions/tour.ts')].join('\n');
     const importRoute = source('app/api/admin/backup/import/route.ts');
     expect(app).toContain("process.env.NODE_ENV === 'development'");
-    expect(app).toContain('overlayCodeNavigation(tourStructure.data, codeStructure)');
+    expect(app).toContain("tourStructure.source === 'fallback' && !lockTourStructure");
+    expect(app).not.toContain('overlayCodeNavigation');
     expect(viewer).toContain('viewerEvents.ClickEvent.type');
     expect(viewer).toContain('onNavigationPositionPick');
     expect(positioner).toContain("navigator.clipboard.writeText(snippet)");
     expect(positioner).toContain("type: 'scene'");
-    expect(editor).toContain('is-navigation-readonly');
-    expect(editor).not.toContain("setPlacementType");
-    expect(actions).toContain('preserveCurrentNavigation(submittedStructure, current.draft)');
-    expect(actions).toContain('preserveCurrentNavigation(restoredStructure, current.draft)');
-    expect(importRoute).toContain('preserveCurrentNavigation');
-    expect(importRoute).toContain('revalidateTag(TOUR_STRUCTURE_CACHE_TAG, { expire: 0 })');
+    expect(editor).toContain('เพิ่มลูกศร');
+    expect(editor).toContain('ลบลูกศร');
+    expect(editor).not.toContain('is-navigation-readonly');
+    expect(actions).not.toContain('preserveCurrentNavigation');
+    expect(importRoute).toContain('draft_data: parsedTour.data');
+    expect(importRoute).not.toContain('published_data: structure');
     expect(importRoute).not.toContain('updateTag(');
   });
 
@@ -81,10 +82,8 @@ describe('live update integration', () => {
     expect(app).not.toContain('development-info-source-warning');
     expect(styles).not.toContain('.development-arrow-positioner-toggle');
     expect(styles).not.toContain('.development-info-source-warning');
-    expect(app).toContain("console.warn(");
     expect(app).toContain("'จัดตำแหน่งลูกศร'");
     expect(app).toContain('<DevelopmentArrowPositioner');
-    expect(app).toContain('development-navigation-error');
   });
 
   it('separates Visual Tour scene presentation from Info fields in Admin', () => {
@@ -99,12 +98,12 @@ describe('live update integration', () => {
     expect(actions).toContain('preserveLegacyInfoScenePresentation');
   });
 
-  it('uses code arrows in development and detects same-version tour changes by signature', () => {
+  it('uses the published snapshot in all environments and detects same-version changes by signature', () => {
     const repository = source('src/server/tour-structure-repository.ts');
     const hook = source('components/useTourStructure.ts');
     const route = source('app/api/tour-structure/route.ts');
-    expect(repository).toContain("process.env.NODE_ENV === 'development'");
-    expect(repository).toContain('overlayCodeNavigation');
+    expect(repository).toContain('data: parsed.data');
+    expect(repository).not.toContain('overlayCodeNavigation');
     expect(repository).toContain("process.env.NODE_ENV === 'production'");
     expect(route).toContain("'X-Tour-Structure-Signature'");
     expect(route).toContain('getFreshPublishedTourStructureSnapshot');

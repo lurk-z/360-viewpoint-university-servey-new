@@ -1,9 +1,11 @@
 import { createClient } from '@supabase/supabase-js';
+import { refuseLegacyTourWrite } from './tour-admin-only.ts';
 import { createBootstrapTourStructureData, tourStructureDataSchema } from '../src/tour-structure.ts';
 import { mergePuangSaedBaseline, mergePuangSaedExpansion } from '../src/tour-puang-saed-expansion.ts';
 import { getNavigationSnapshotSignature, navigationSnapshotSchema } from '../src/tour-navigation-sync.ts';
 
 export async function syncPuangSaed(): Promise<void> {
+  refuseLegacyTourWrite();
   try { process.loadEnvFile('.env.local'); } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
   }

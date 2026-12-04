@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { refuseLegacyTourWrite } from './tour-admin-only.ts';
 import { hotspotDataSchema, type HotspotData } from '../src/content.ts';
 import {
   getTourExpansionNavigationIds,
@@ -18,6 +19,8 @@ import {
   dormitoryContentUpdates,
   mergeDormitoryContent
 } from './dormitory-content-update.ts';
+
+refuseLegacyTourWrite();
 
 // A scoped expansion must not replay legacy Info archival or dormitory content updates.
 if (process.argv.includes('--puang-saed-only')) {

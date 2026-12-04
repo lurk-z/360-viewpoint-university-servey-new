@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { localizeContent, type ContentSource, type PublicContentSnapshot } from '../src/content';
+import { isSceneId, localizeContent, type ContentSource, type PublicContentSnapshot } from '../src/content';
 import type { Locale, SceneId } from '../src/tour-data';
 import { message } from '../src/i18n';
 import { ModalDialog } from './ModalDialog';
@@ -62,7 +62,8 @@ export default function FacultyProgramsDialog({
     return groups;
   }, new Map<string, typeof facultyPrograms>()));
   const selectedProgram = facultyPrograms.find((program) => program.id === selectedProgramId);
-  const selectedFacultySceneId = selectedFaculty?.sceneId;
+  const linkedSceneId = selectedFaculty?.sceneId;
+  const selectedFacultySceneId = linkedSceneId && isSceneId(linkedSceneId) ? linkedSceneId : undefined;
   const alternativeLocale = locale === 'th' ? 'en' : 'th';
   const layoutClass = `academics-layout${selectedFaculty ? ' has-faculty' : ''}${selectedProgram ? ' has-program' : ''}`;
 

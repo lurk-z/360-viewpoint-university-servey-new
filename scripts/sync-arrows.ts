@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { refuseLegacyTourWrite } from './tour-admin-only.ts';
 import {
   extractNavigationSnapshot,
   findNewNavigationIssues,
@@ -15,6 +16,9 @@ import {
   tourStructureDataSchema,
   type TourStructureData
 } from '../src/tour-structure.ts';
+
+// Keep the old command safe even if it is invoked directly or from an outdated runbook.
+refuseLegacyTourWrite();
 
 try {
   process.loadEnvFile('.env.local');

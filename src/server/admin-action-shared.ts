@@ -13,7 +13,6 @@ import {
 } from '../content';
 import { PUBLIC_CONTENT_CACHE_TAG } from './content-repository';
 import { DuplicateTourPlaceIdError } from './tour-place-sync';
-import { NavigationPreservationError } from '../tour-navigation-sync';
 
 export const contentKindSchema = z.enum(['faculties', 'programs', 'activities', 'hotspot_contents']);
 const slugSchema = z.string().trim().min(2).max(100).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
@@ -31,9 +30,6 @@ export function actionSuccess(message: string): AdminActionState {
 
 export function actionFailure(error: unknown, fallback: string): AdminActionState {
   if (error instanceof AdminActionError) return { status: 'error', message: error.message };
-  if (error instanceof NavigationPreservationError) {
-    return { status: 'error', message: `รักษาลูกศรจาก VS Code ไม่ได้ เพราะไม่พบฉาก: ${error.missingSceneIds.join(', ')}` };
-  }
   if (error instanceof DuplicateTourPlaceIdError) return { status: 'error', message: error.message };
   if (error instanceof z.ZodError) {
     return { status: 'error', message: 'กรุณาตรวจสอบข้อมูลบังคับภาษาไทยและอังกฤษ รูปภาพ แหล่งอ้างอิง รูปแบบ URL และ Slug ให้ครบถ้วน' };

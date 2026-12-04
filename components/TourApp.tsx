@@ -14,12 +14,9 @@ import {
   type SceneId
 } from '../src/tour-data';
 import {
-  createBootstrapTourStructureData,
   toRuntimeTourScenes,
-  type TourStructureData,
   type TourStructureSnapshot
 } from '../src/tour-structure';
-import { findCodeInfoGeometryDifferences, overlayCodeNavigation } from '../src/tour-navigation-sync';
 import { message, sceneChanged } from '../src/i18n';
 import { useTourStore } from '../src/stores/tour-store';
 import {
@@ -55,7 +52,6 @@ import {
 
 type DialogName = 'info' | 'destinations' | 'academics' | 'activities' | 'about' | 'text-tour' | null;
 type CompactOverlay = CompactTourOverlay;
-const DEVELOPMENT_ARROW_TOOL = process.env.NODE_ENV === 'development';
 const TourMap = dynamic(() => import('./TourMap'), { ssr: false });
 const TourChat = dynamic(() => import('./TourChat'), { ssr: false });
 const ActivitiesDialog = dynamic(() => import('./ActivitiesDialog'), { ssr: false });
@@ -88,34 +84,9 @@ export default function TourApp({ initialTourStructure, initialSceneId, lockTour
   readonly lockTourStructure?: boolean;
 }) {
   const tourStructure = useTourStructure(initialTourStructure, !lockTourStructure);
-  const lastValidCodeStructureRef = useRef<TourStructureData | null>(null);
-  let activeTourStructure = tourStructure.data;
-  let developmentNavigationError: string | undefined;
-  let developmentInfoDifferenceIds: readonly string[] = [];
-  if (DEVELOPMENT_ARROW_TOOL) {
-    try {
-      const codeStructure = createBootstrapTourStructureData();
-      developmentInfoDifferenceIds = findCodeInfoGeometryDifferences(tourStructure.data, codeStructure);
-      activeTourStructure = overlayCodeNavigation(tourStructure.data, codeStructure);
-      lastValidCodeStructureRef.current = codeStructure;
-    } catch (error) {
-      developmentNavigationError = error instanceof Error ? error.message : 'Navigation validation failed';
-      if (lastValidCodeStructureRef.current) {
-        try {
-          activeTourStructure = overlayCodeNavigation(tourStructure.data, lastValidCodeStructureRef.current);
-        } catch {
-          activeTourStructure = tourStructure.data;
-        }
-      }
-    }
-  }
-  const developmentInfoDifferenceSignature = developmentInfoDifferenceIds.join(',');
-  useEffect(() => {
-    if (!DEVELOPMENT_ARROW_TOOL || !developmentInfoDifferenceSignature) return;
-    console.warn(
-      `[Tour development] Info geometry from tour-data.ts is ignored. Edit these Info points in Admin: ${developmentInfoDifferenceSignature}`
-    );
-  }, [developmentInfoDifferenceSignature]);
+  const developmentArrowTool = process.env.NODE_ENV === 'development'
+    && tourStructure.source === 'fallback' && !lockTourStructure;
+  const activeTourStructure = tourStructure.data;
   activateTourStructure(
     toRuntimeTourScenes(activeTourStructure),
     activeTourStructure.map
@@ -167,12 +138,12 @@ export default function TourApp({ initialTourStructure, initialSceneId, lockTour
 
   const requestedInitialSceneId = initialSceneId && tourScenes.some((item) => item.id === initialSceneId)
     ? initialSceneId
-    : undefined;
+    : activeTourStructure.startSceneId;
   const activeSceneId = !ready && requestedInitialSceneId
     ? requestedInitialSceneId
     : tourScenes.some((item) => item.id === currentSceneId)
       ? currentSceneId
-      : tourScenes[0]?.id ?? 'entrance';
+      : activeTourStructure.startSceneId;
   const announce = (text: string): void => {
     setAnnouncement('');
     window.setTimeout(() => setAnnouncement(text), 30);
@@ -194,7 +165,7 @@ export default function TourApp({ initialTourStructure, initialSceneId, lockTour
     direction: hotspot.direction ?? 'standard'
   })));
   const developmentArrow = useDevelopmentArrowPreview(activeSceneId, sceneNavigationSignature);
-  const developmentArrowToolOpen = developmentArrow.open;
+  const developmentArrowToolOpen = developmentArrowTool && developmentArrow.open;
   const selectedDevelopmentArrowId = developmentArrow.selectedHotspotId;
   const developmentArrowPreview = developmentArrow.preview;
   const cacheSceneForOffline = useOfflineTourCache();
@@ -278,6 +249,7 @@ export default function TourApp({ initialTourStructure, initialSceneId, lockTour
   }, [headerMenuOpen]);
 
   useEffect(() => {
+    if (lockTourStructure) return;
     const key = 'fitm-tour-visit-counted';
     if (window.sessionStorage.getItem(key)) return;
     void fetch('/api/visits', { method: 'POST', keepalive: true })
@@ -285,7 +257,7 @@ export default function TourApp({ initialTourStructure, initialSceneId, lockTour
         if (response.ok) window.sessionStorage.setItem(key, '1');
       })
       .catch(() => undefined);
-  }, []);
+  }, [lockTourStructure]);
 
   useEffect(() => {
     if (!imageViewer) return;
@@ -316,6 +288,7 @@ export default function TourApp({ initialTourStructure, initialSceneId, lockTour
   }, [mapExpanded]);
 
   const navigate = async (sceneId: SceneId): Promise<void> => {
+    if (!tourScenes.some((item) => item.id === sceneId)) return;
     if (sceneId === activeSceneId) {
       viewerRef.current?.reset(sceneId, true);
       return;
@@ -543,22 +516,14 @@ export default function TourApp({ initialTourStructure, initialSceneId, lockTour
             compactOverlay={compactOverlay}
             introOpen={introOpen}
             chatOpen={chatOpen}
-            developmentArrowTool={DEVELOPMENT_ARROW_TOOL}
+            developmentArrowTool={developmentArrowTool}
             viewer={viewerRef.current}
             onSceneInfoVisibleChange={setSceneInfoVisible}
             onToggleCompactOverlay={toggleCompactOverlay}
             onOpenDevelopmentArrowTool={openDevelopmentArrowTool}
           />
 
-          {DEVELOPMENT_ARROW_TOOL && developmentNavigationError && !introOpen && !developmentArrowToolOpen ? (
-            <div className="development-navigation-error" role="alert">
-              <strong>{locale === 'th' ? 'โค้ดลูกศรยังไม่ผ่านการตรวจ' : 'Arrow code is not valid yet'}</strong>
-              <span>{developmentNavigationError}</span>
-              <button type="button" onClick={openDevelopmentArrowTool}>{locale === 'th' ? 'เปิดเครื่องมือ' : 'Open tool'}</button>
-            </div>
-          ) : null}
-
-          {DEVELOPMENT_ARROW_TOOL && developmentArrowToolOpen && !introOpen ? (
+          {developmentArrowToolOpen && !introOpen ? (
             <DevelopmentArrowPositioner
               locale={locale}
               compact={compactTourUi}
@@ -566,7 +531,6 @@ export default function TourApp({ initialTourStructure, initialSceneId, lockTour
               options={developmentArrowOptions}
               selectedHotspotId={selectedDevelopmentArrowId}
               preview={developmentArrowPreview}
-              validationError={developmentNavigationError}
               onSelect={(hotspotId) => {
                 developmentArrow.setSelectedHotspotId(hotspotId);
                 developmentArrow.setPreview(null);

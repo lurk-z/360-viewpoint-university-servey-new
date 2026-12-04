@@ -12,7 +12,6 @@ import {
   TOUR_STRUCTURE_CACHE_TAG,
   writeAdminAuditLog
 } from '../../../src/server/tour-structure-repository';
-import { preserveCurrentNavigation } from '../../../src/tour-navigation-sync';
 import { analyzeTourStructure, tourStructureDataSchema } from '../../../src/tour-structure';
 import {
   AdminActionError,
@@ -80,12 +79,16 @@ async function syncInfoGeometryFromStructure(structure: z.infer<typeof tourStruc
 export async function saveTourStructureAction(_previousState: AdminActionState, formData: FormData): Promise<AdminActionState> {
   const session = await requireStaff();
   try {
-    const submittedStructure = tourStructureDataSchema.parse(JSON.parse(formText(formData, 'structure')));
+    const submitted = tourStructureDataSchema.safeParse(JSON.parse(formText(formData, 'structure')));
+    if (!submitted.success) throw new AdminActionError('บันทึกไม่ได้: ' + submitted.error.issues.slice(0, 3).map((issue) => issue.message).join(' · '));
+    const structure = submitted.data;
     const expectedVersion = z.coerce.number().int().positive().parse(formText(formData, 'draftVersion'));
     const current = await getAdminTourProject();
     if (!current.installed) throw new AdminActionError('กรุณานำโครงสร้างเดิมเข้าระบบก่อน');
     if (current.draftVersion !== expectedVersion) throw new AdminActionError('มีผู้ใช้อื่นบันทึกโครงสร้างหลังจากคุณเปิดหน้านี้ กรุณาโหลดข้อมูลล่าสุดแล้วตรวจอีกครั้ง');
-    const structure = preserveCurrentNavigation(submittedStructure, current.draft);
+    const submittedIds = new Set(structure.scenes.map((scene) => scene.id));
+    const removedSceneIds = current.draft.scenes.filter((scene) => !submittedIds.has(scene.id)).map((scene) => scene.id);
+    if (removedSceneIds.length && session.role !== 'admin') throw new AdminActionError('เฉพาะ Admin ที่ลบฉากออกจากโครงสร้างทัวร์ได้');
     const nextVersion = current.draftVersion + 1;
     const admin = createAdminSupabaseClient();
     const { data, error } = await admin.from('tour_projects').update({
@@ -99,7 +102,7 @@ export async function saveTourStructureAction(_previousState: AdminActionState, 
     const insertedPlaces = await syncInfoGeometryFromStructure(structure, session.userId);
     await writeAdminAuditLog({
       actorId: session.userId, action: 'save-tour-draft', entityKind: 'tour', entityId: TOUR_PROJECT_ID,
-      summary: { version: nextVersion, scenes: structure.scenes.length, insertedPlaces }
+      summary: { version: nextVersion, scenes: structure.scenes.length, insertedPlaces, ...(removedSceneIds.length ? { removedSceneIds } : {}) }
     });
     revalidatePath('/admin/tour');
     revalidatePath('/admin/places');
@@ -119,10 +122,11 @@ export async function publishTourStructureAction(_previousState: AdminActionStat
     const blocking = analyzeTourStructure(structure).filter((issue) => issue.severity === 'error');
     if (blocking.length) throw new AdminActionError(`ยังเผยแพร่ไม่ได้: ${blocking.slice(0, 3).map((issue) => issue.message).join(' · ')}`);
     const admin = createAdminSupabaseClient();
-    const { error } = await admin.from('tour_projects').update({
+    const { data, error } = await admin.from('tour_projects').update({
       published_data: structure, published_version: current.draftVersion, updated_by: session.userId
-    }).eq('id', TOUR_PROJECT_ID).eq('draft_version', expectedVersion);
+    }).eq('id', TOUR_PROJECT_ID).eq('draft_version', expectedVersion).select('id').maybeSingle();
     if (error) throw error;
+    if (!data) throw new AdminActionError('ฉบับร่างเปลี่ยนระหว่างเผยแพร่ กรุณาโหลดข้อมูลล่าสุดและตรวจอีกครั้ง');
     await admin.from('tour_revisions').insert({
       project_id: TOUR_PROJECT_ID, action: 'publish', snapshot: structure, version: current.draftVersion, created_by: session.userId
     });
@@ -144,19 +148,21 @@ export async function restoreTourRevisionAction(_previousState: AdminActionState
   const session = await requireAdmin();
   try {
     const revisionId = z.uuid().parse(formText(formData, 'revisionId'));
+    const expectedVersion = z.coerce.number().int().positive().parse(formText(formData, 'draftVersion'));
     const admin = createAdminSupabaseClient();
     const [{ data: revision, error }, current] = await Promise.all([
       admin.from('tour_revisions').select('snapshot').eq('id', revisionId).eq('project_id', TOUR_PROJECT_ID).single(),
       getAdminTourProject()
     ]);
     if (error) throw error;
-    const restoredStructure = tourStructureDataSchema.parse(revision.snapshot);
-    const structure = preserveCurrentNavigation(restoredStructure, current.draft);
+    if (!current.installed || current.draftVersion !== expectedVersion) throw new AdminActionError('ฉบับร่างเปลี่ยนแล้ว กรุณาโหลดข้อมูลล่าสุดก่อนกู้คืน');
+    const structure = tourStructureDataSchema.parse(revision.snapshot);
     const nextVersion = current.draftVersion + 1;
-    const { error: updateError } = await admin.from('tour_projects').update({
+    const { data: updated, error: updateError } = await admin.from('tour_projects').update({
       draft_data: structure, draft_version: nextVersion, updated_by: session.userId
-    }).eq('id', TOUR_PROJECT_ID);
+    }).eq('id', TOUR_PROJECT_ID).eq('draft_version', expectedVersion).select('id').maybeSingle();
     if (updateError) throw updateError;
+    if (!updated) throw new AdminActionError('ฉบับร่างเปลี่ยนระหว่างกู้คืน กรุณาโหลดข้อมูลล่าสุดก่อนลองอีกครั้ง');
     await admin.from('tour_revisions').insert({
       project_id: TOUR_PROJECT_ID, action: 'restore', snapshot: structure, version: nextVersion, created_by: session.userId
     });

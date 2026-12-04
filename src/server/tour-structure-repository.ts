@@ -8,7 +8,6 @@ import {
   type TourStructureData,
   type TourStructureSnapshot
 } from '../tour-structure';
-import { overlayCodeNavigation } from '../tour-navigation-sync';
 
 export const TOUR_STRUCTURE_CACHE_TAG = 'tour-structure';
 export const TOUR_PROJECT_ID = 'main';
@@ -59,22 +58,11 @@ async function readPublishedTourStructure(): Promise<TourStructureSnapshot> {
     if (error || !data?.published_data) return createFallbackTourStructureSnapshot();
     const parsed = tourStructureDataSchema.safeParse(data.published_data);
     if (!parsed.success) return createFallbackTourStructureSnapshot();
-    let structure = parsed.data;
-    if (process.env.NODE_ENV === 'development') {
-      try {
-        structure = overlayCodeNavigation(structure, createBootstrapTourStructureData());
-      } catch (error) {
-        console.warn(
-          '[tour-navigation-dev-overlay] Navigation from tour-data.ts could not be applied:',
-          error instanceof Error ? error.message : 'unknown validation error'
-        );
-      }
-    }
     return {
       version: Number(data.published_version ?? 1),
       generatedAt: String(data.updated_at ?? new Date().toISOString()),
       source: 'database',
-      data: structure
+      data: parsed.data
     };
   } catch {
     return createFallbackTourStructureSnapshot();

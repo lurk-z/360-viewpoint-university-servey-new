@@ -13,7 +13,7 @@ const adminMenus = [
   ['หลักสูตร', '/admin/programs', 'แก้ระดับการศึกษา คุณสมบัติรับสมัคร ความสนใจ และแนวทางอาชีพที่ AI ใช้แนะนำ', 'Admin / Editor'],
   ['กิจกรรม', '/admin/activities', 'แก้กิจกรรม วันที่ สถานที่ ฉากที่เกี่ยวข้อง และสถานะเผยแพร่', 'Admin / Editor'],
   ['สถานที่สำคัญ', '/admin/places', 'แก้ข้อความ รูป และแหล่งอ้างอิงของปุ่ม Info', 'Admin / Editor'],
-  ['โครงสร้างทัวร์', '/admin/tour', 'จัดการฉาก Panorama มุมเริ่มต้น แผนที่ และตำแหน่ง Info', 'Admin / Editor'],
+  ['โครงสร้างทัวร์', '/admin/tour', 'จัดการฉาก Panorama มุมเริ่มต้น แผนที่ ลูกศร และตำแหน่ง Info', 'Admin / Editor'],
   ['Media', '/admin/media', 'อัปโหลดและตรวจการใช้งานรูปของเนื้อหา โดยไม่ใช้แทน Panorama ของฉาก', 'Admin / Editor'],
   ['สถานะระบบ', '/admin/system', 'ตรวจ Environment, Migration, Storage และโครงสร้างทัวร์', 'Admin / Editor'],
   ['คู่มือ', '/admin/help', 'คู่มือ Admin และ VS Code ฉบับย่อในระบบ', 'Admin / Editor'],
@@ -23,7 +23,7 @@ const adminMenus = [
 ] as const;
 
 const developerFiles = [
-  ['src/tour-data.ts', 'บล็อกฉากสำรองและลูกศร Navigation: id, target, yaw, pitch และ direction'],
+  ['src/tour-data.ts', 'ฉากและลูกศรสำหรับข้อมูลเริ่มต้นหรือกรณีสำรองเท่านั้น'],
   ['src/tour-supplemental-media.ts', 'Panorama ตัวอย่างและผังอาคารที่เปิดจากเมนูสื่อ ไม่ใช่ฉากเดิน'],
   ['src/tour-scene-titles.ts', 'รายการย้ายชื่อฉากเก่าเท่านั้น ฉากใหม่ที่ตั้งชื่อถูกต้องไม่ต้องเพิ่มในไฟล์นี้'],
   ['src/i18n.ts', 'ข้อความภาษาไทย–อังกฤษของส่วนติดต่อผู้ชม'],
@@ -33,16 +33,15 @@ const developerFiles = [
   ['.env.local', 'ค่าเชื่อมต่อ Supabase/Gemini ห้าม Commit หรือส่งให้ผู้อื่น']
 ] as const;
 
-const arrowExample = `{ id: 'scene-a-to-scene-b', type: 'scene', target: 'sceneB', yaw: 90.0, pitch: -8.0, direction: 'up' }`;
 
 export default function AdminHelpPage() {
   return (
-    <section className="admin-page">
+    <section className="admin-page admin-page--help">
       <header className="admin-page__header">
         <div>
           <p>HELP CENTER</p>
           <h1>คู่มือผู้ดูแลและผู้พัฒนา</h1>
-          <span>รวมงานในหน้า Admin และขั้นตอน VS Code โดยแยกขอบเขตให้ชัดเจน</span>
+          <span>เพิ่มฉาก วางลูกศร และจัดการปุ่ม Info ผ่านหน้า Admin โดยไม่ต้องแก้โค้ด</span>
         </div>
       </header>
 
@@ -50,6 +49,7 @@ export default function AdminHelpPage() {
         <a href="#admin-overview">เมนู Admin</a>
         <a href="#info-guide">เพิ่มปุ่ม Info</a>
         <a href="#tour-guide">จัดการฉาก</a>
+        <a href="#arrow-guide">จัดการลูกศร</a>
         <a href="#vscode-guide">ใช้ VS Code</a>
         <a href="/admin/system">ตรวจสถานะระบบ</a>
         <a href="/admin/backup">สำรองข้อมูล</a>
@@ -95,7 +95,7 @@ export default function AdminHelpPage() {
           <summary>เพิ่มปุ่ม Info ใหม่ทีละขั้นตอน</summary>
           <ol>
             <li>เปิด <a href="/admin/tour">โครงสร้างทัวร์</a> แล้วเลือกฉาก</li>
-            <li>หมุนภาพไปยังตำแหน่งที่ต้องการ แล้วคลิกบนภาพ 360 เพื่อวางปุ่ม Info</li>
+            <li>กด “เพิ่มปุ่ม Info” แล้วหมุนภาพและคลิกตำแหน่งที่ต้องการบนภาพ 360</li>
             <li>กด “บันทึกฉบับร่าง” ระบบจะสร้างรายการรอกรอกใน “สถานที่สำคัญ” ให้อัตโนมัติ</li>
             <li>เปิด <a href="/admin/places">สถานที่สำคัญ</a> ค้นด้วย Hotspot ID แล้วกรอกไทย อังกฤษ รูป และชื่อแหล่งข้อมูล</li>
             <li>บันทึกและตรวจตัวอย่าง จากนั้นให้ Admin เผยแพร่เนื้อหาสถานที่สำคัญ</li>
@@ -119,7 +119,7 @@ export default function AdminHelpPage() {
         <details>
           <summary>ย้ายหรือลบปุ่ม Info</summary>
           <ul>
-            <li>เลือก Info ในฉาก แล้วคลิกตำแหน่งใหม่หรือปรับ yaw/pitch ของ Info</li>
+            <li>เลือก Info ในฉาก กด “ย้ายบนภาพ” แล้วคลิกตำแหน่งใหม่ หรือปรับ yaw/pitch โดยตรง</li>
             <li>บันทึกฉบับร่างและเผยแพร่โครงสร้างทุกครั้งที่ต้องการให้หน้าเว็บจริงเปลี่ยน</li>
             <li>เมื่อลบปุ่มแล้ว เนื้อหาใน “สถานที่สำคัญ” ยังควรเก็บไว้ก่อน หากไม่ใช้แล้วให้เก็บเข้าคลังแทนการลบถาวร</li>
             <li>อย่าแก้ Info ใน <code>src/tour-data.ts</code> เป็นวิธีหลัก เพราะข้อมูลจาก Admin/Supabase มีลำดับความสำคัญกว่า</li>
@@ -140,21 +140,33 @@ export default function AdminHelpPage() {
         </details>
 
         <details id="tour-guide">
-          <summary>เพิ่มฉาก Panorama ใหม่</summary>
+          <summary>เพิ่ม แก้ไข เก็บเข้าคลัง หรือลบฉาก</summary>
           <ol>
             <li>เปิด <a href="/admin/tour">โครงสร้างทัวร์</a> แล้วกด “เพิ่มฉาก” หรือสร้าง Scene JSON ด้วย <code>npm run tour:add-scene</code> แล้วกด “นำเข้า Scene JSON”</li>
-            <li>ตั้ง Scene ID ภาษาอังกฤษที่ไม่ซ้ำ และอัปโหลด JPEG/WebP อัตราส่วน 2:1 ไปยังคลัง Panorama</li>
+            <li>ระบบสร้าง Scene ID ให้อัตโนมัติ อัปโหลด JPEG/WebP อัตราส่วน 2:1 ไปยังคลัง Panorama หรือเลือกรูปเดิม</li>
             <li>กรอกชื่อและคำอธิบายไทย–อังกฤษ ตั้ง Panorama URL, yaw, pitch, zoom และคลิกพิกัดบนแผนที่</li>
-            <li>กดบันทึกฉบับร่าง แล้วเปิด “ดูฉบับร่าง” ของฉากนั้นเพื่อตรวจภาพ มุมเริ่มต้น การ์ดฉาก และตำแหน่งแผนที่</li>
-            <li>เพิ่มบล็อก Fallback และลูกศรไป–กลับใน <code>src/tour-data.ts</code> โดยใช้ Scene ID เดียวกัน จากนั้นตรวจผ่าน Development</li>
-            <li>รัน <code>npm run sync:arrows</code> เมื่อเส้นทางสมบูรณ์ แล้ว Admin จึงเผยแพร่โครงสร้างทัวร์</li>
+            <li>เพิ่มลูกศรเข้าและออกจากฉากตามหัวข้อถัดไป บันทึกฉบับร่าง แล้วทดลองเดินใน “ดูฉบับร่าง”</li>
+            <li>ให้ Admin กด “เผยแพร่โครงสร้างทัวร์” เมื่อทดสอบแล้ว ไม่ต้องแก้โค้ดหรือ Deploy ใหม่เพื่อให้ข้อมูลขึ้นเว็บ</li>
           </ol>
-          <p className="admin-guide-note">อย่าเผยแพร่ฉากที่ยังไม่มีเส้นทางเข้า–ออก และอย่าใช้ <code>npm run sync:tour</code> สำหรับฉากทั่วไป เพราะคำสั่งนั้นรองรับชุดอัปเดตโครงสร้างที่เขียนไว้เฉพาะเท่านั้น</p>
+          <p className="admin-guide-note">ถ้าจะนำฉากออก ให้กด “เก็บเข้าคลัง” ระบบจะแสดงฉากต้นทางหากยังมีลูกศรชี้เข้ามา ให้เปลี่ยนปลายทางหรือลบลูกศรเหล่านั้นก่อน ฉากเริ่มต้นต้องตั้งฉากอื่นแทนก่อน เมื่อกด “คืนจากคลัง” ให้ตรวจทางเข้า–ออกอีกครั้ง การเก็บเข้าคลังไม่ลบภาพหรือข้อมูลเดิม</p>
+          <p>ถ้าไม่ต้องการเก็บฉากไว้ ให้ Admin เลือกฉากแล้วกด “ลบฉาก” และยืนยัน ระบบจะกันการลบฉากเริ่มต้นและฉากที่ยังมีลูกศรชี้เข้า รวมถึงลูกศรจากฉากในคลัง กด “บันทึกฉบับร่าง” เพื่อให้ฉากหายจากรายการฉบับร่าง และเผยแพร่เมื่อพร้อม ไฟล์ภาพและเนื้อหา Info ยังอยู่ หากลบผิดหลังบันทึก ให้กู้ฉบับก่อนหน้าจาก “ประวัติโครงสร้างทัวร์”</p>
+        </details>
+
+        <details id="arrow-guide">
+          <summary>เพิ่ม ย้าย เปลี่ยนปลายทาง หรือลบลูกศร</summary>
+          <ol>
+            <li>เลือกฉากต้นทาง กด “เพิ่มลูกศร” แล้วเลือกฉากปลายทางจากรายการ</li>
+            <li>หมุนภาพและคลิกตำแหน่งลูกศร จากนั้นเลือกทั่วไป ขึ้นชั้น หรือลงชั้นได้ในรายการปุ่ม</li>
+            <li>เลือกลูกศรเดิมเพื่อเปลี่ยนปลายทาง กด “ย้ายบนภาพ” เพื่อวางใหม่ หรือกด “ลบลูกศร”</li>
+            <li>เพิ่มลูกศรย้อนกลับจากอีกฉากเมื่อต้องการให้เดินได้ทั้งสองทิศ แล้วบันทึกและทดสอบก่อนเผยแพร่</li>
+          </ol>
+          <p>ตัวอย่าง: เพิ่มฉาก “ห้องปฏิบัติการ 204” จากนั้นเปิดฉาก “โถงทางเดิน” แล้ววางลูกศรไปห้อง 204 สลับมาที่ห้อง 204 เพื่อวางลูกศรกลับไปโถงทางเดิน กด “บันทึกฉบับร่าง” เปิด “ดูฉบับร่าง” แล้วลองเดินเข้า–ออก ก่อนให้ Admin กด “เผยแพร่โครงสร้างทัวร์”</p>
+          <p className="admin-guide-note">ระบบไม่ให้เผยแพร่เมื่อมีฉากที่เดินไปไม่ถึง และแจ้งเตือนเมื่อลูกศรไม่มีทางย้อนกลับ</p>
         </details>
 
         <details id="vscode-guide">
           <summary>คู่มือ VS Code: เปิดโปรเจกต์และเลือกไฟล์ให้ถูก</summary>
-          <p>งานทั่วไปทำใน Admin ก่อน ส่วน VS Code ใช้กับ Navigation, Fallback, สื่อประกอบ และการแก้ส่วนติดต่อที่ไม่มีแบบฟอร์มใน Admin</p>
+          <p>ฉาก ลูกศร และปุ่ม Info จัดการใน Admin ส่วน VS Code ใช้แก้การทำงานของเว็บ สื่อประกอบ และข้อมูลสำรองฉุกเฉิน</p>
           <pre className="admin-guide-code" tabIndex={0}><code>{`npm install
 npm run dev
 # เปิด http://localhost:3000
@@ -168,41 +180,20 @@ npm run check`}</code></pre>
               ))}</tbody>
             </table>
           </div>
-          <p className="admin-guide-note">ฉากใหม่ไม่ต้องเพิ่มใน <code>src/tour-scene-titles.ts</code> ให้ตั้งชื่อสุดท้ายใน Admin และบล็อกฉากโดยตรง ไฟล์นี้มีไว้ย้ายชื่อฉากเก่าที่เคยมีคำว่า “จุดที่/Point” เท่านั้น</p>
+          <p className="admin-guide-note">ฉากใหม่ไม่ต้องเพิ่มใน <code>src/tour-data.ts</code> หรือ <code>src/tour-scene-titles.ts</code> คำสั่งซิงก์โครงสร้างและลูกศรจากโค้ดถูกปิดเพื่อไม่ให้เขียนทับฉบับร่างหรือเว็บจริง</p>
         </details>
 
         <details>
-          <summary>คู่มือ VS Code: เพิ่มและจัดตำแหน่งลูกศร</summary>
-          <p>ลูกศรอยู่ใน <code>hotspots</code> ของฉากต้นทางภายใน <code>src/tour-data.ts</code> และต้องมี ID ไม่ซ้ำ ส่วน <code>target</code> ต้องตรงกับ Scene ID ที่มีอยู่จริง</p>
-          <pre className="admin-guide-code" tabIndex={0}><code>{arrowExample}</code></pre>
-          <ul>
-            <li><code>direction</code> ไม่ใส่หรือใช้ <code>standard</code> สำหรับทางราบ, <code>up</code> สำหรับขึ้นชั้น และ <code>down</code> สำหรับลงชั้น</li>
-            <li>เปิด Public Tour ใน Development แล้วกด “จัดตำแหน่งลูกศร” จากแถบเครื่องมือ; มือถือเปิดจากเมนูเครื่องมือ</li>
-            <li>เลือก Hotspot → คลิก Panorama เพื่อ Preview → กด “คัดลอก object” → วางแทน object เดิมในฉากต้นทาง</li>
-            <li>กด “คืนค่าจากโค้ด” เมื่อต้องการยกเลิก Preview เครื่องมือนี้ไม่เขียนไฟล์หรือ Supabase ให้อัตโนมัติ</li>
-            <li>เพิ่มลูกศรย้อนกลับในฉากปลายทางเสมอ แล้วทดสอบเดินทั้งสองทิศทางโดยไม่กลับฉากแรกหรือโหลด Panorama ซ้ำ</li>
-          </ul>
-          <pre className="admin-guide-code" tabIndex={0}><code>{`npm run sync:arrows
-# รันซ้ำหลังสำเร็จควรแสดง added/updated/moved/deleted เป็น 0`}</code></pre>
-          <p className="admin-guide-warning">ก่อนซิงก์ให้ดาวน์โหลด Backup และอย่าแก้ Navigation พร้อมกันหลายเครื่อง หากพบ Conflict, Target หาย หรือเส้นทางขาดลูกศรย้อนกลับ ให้หยุดและแก้ข้อมูลก่อน ห้ามฝืนเขียนทับ</p>
-        </details>
-
-        <details>
-          <summary>คู่มือ VS Code: เพิ่มฉาก Fallback และสื่อประกอบ</summary>
-          <ol>
-            <li>สร้างและบันทึกฉากใน Admin ก่อน เพื่อให้ Draft มี Scene ID, Panorama URL, ชื่อ มุมเริ่มต้น และแผนที่ครบ</li>
-            <li>เพิ่ม Panorama ใน <code>tourMedia</code> เมื่อใช้ไฟล์ใน <code>public/mainimages/</code> หรือใช้ URL เดียวกับ Admin สำหรับภาพจาก Supabase</li>
-            <li>เพิ่มบล็อกฉากเต็มใน <code>src/tour-data.ts</code> โดยใช้ Scene ID เดียวกัน และเพิ่มลูกศรไป–กลับ</li>
-            <li>ตรวจ Development แล้วใช้ <code>npm run sync:arrows</code> สำหรับ Navigation เท่านั้น การซิงก์นี้ไม่สร้างรายละเอียดฉากแทน Admin</li>
-          </ol>
+          <summary>คู่มือ VS Code: ข้อมูลสำรองและสื่อประกอบ</summary>
+          <p>เมื่อฐานข้อมูลพร้อม ระบบอ่านข้อมูลที่เผยแพร่จาก Supabase ทั้งในเครื่องและบนเว็บจริง ไม่ใช้โค้ดมาทับลูกศร ฉากใหม่ไม่ต้องบันทึกซ้ำในข้อมูลสำรอง</p>
           <p>ห้องตัวอย่าง Panorama และผังอาคารไม่ใช่ฉากเดิน ให้เพิ่มรายการแบบ Typed ใน <code>src/tour-supplemental-media.ts</code> แล้วเชื่อมกลุ่มกับ Scene ID ใน <code>getTourSupplementalMediaGroups()</code> สื่อเหล่านี้จะไม่แสดงบนแผนที่ Text Tour หรือ AI Routing</p>
           <p className="admin-guide-note">Info เพิ่ม ย้าย และลบจาก Visual Tour Editor ส่วนข้อความ Info แก้ใน “สถานที่สำคัญ” ข้อมูล Info ในโค้ดเป็น Emergency Fallback ไม่ใช่แหล่งแก้หลัก</p>
         </details>
 
         <details>
           <summary>Admin กับ Editor ต่างกันอย่างไร</summary>
-          <p><strong>Editor</strong> สร้างและแก้ฉบับร่าง อัปโหลดรูป และดูตัวอย่างได้ แต่ไม่สามารถเปลี่ยนข้อมูลที่ผู้ชมเห็นจริง</p>
-          <p><strong>Admin</strong> ทำได้เหมือน Editor และสามารถเผยแพร่ ยกเลิกเผยแพร่ เก็บเข้าคลัง ลบถาวร จัดการผู้ใช้ สำรอง/นำเข้าข้อมูล กู้ Revision และเผยแพร่โครงสร้างทัวร์</p>
+          <p><strong>Editor</strong> เพิ่มและแก้ฉาก ลูกศร และปุ่ม Info รวมถึงเก็บหรือคืนฉากในฉบับร่าง อัปโหลดภาพ และดูตัวอย่างได้ แต่ยังไม่เปลี่ยนหน้าเว็บจริง</p>
+          <p><strong>Admin</strong> ทำได้เหมือน Editor และเป็นผู้ลบฉากออกจากฉบับร่าง เผยแพร่โครงสร้างทัวร์ สำรองหรือนำเข้าข้อมูล กู้เวอร์ชัน และจัดการบัญชีผู้ใช้</p>
         </details>
 
         <details>
@@ -228,8 +219,8 @@ npm run check`}</code></pre>
         <details>
           <summary>สำรอง กู้คืน และป้องกันข้อมูลหาย</summary>
           <ul>
-            <li>ก่อนแก้ชุดใหญ่หรือรันคำสั่งซิงก์ ให้เปิด <a href="/admin/backup">สำรองข้อมูล</a> แล้วดาวน์โหลด JSON; CSV ใช้สำหรับอ่านหรือทำรายงาน ไม่ใช่ไฟล์กู้ระบบ</li>
-            <li>การนำเข้า JSON มีขั้น Preview ก่อน Commit รายการที่ ID/Slug ชนจะถูกข้าม และข้อมูลจะเข้าเป็น Draft</li>
+            <li>ก่อนแก้ชุดใหญ่ ให้เปิด <a href="/admin/backup">สำรองข้อมูล</a> แล้วดาวน์โหลด JSON; CSV ใช้สำหรับอ่านหรือทำรายงาน ไม่ใช่ไฟล์กู้ระบบ</li>
+            <li>ตรวจตัวอย่างไฟล์ JSON ก่อนนำเข้า หากเลือกแทนที่โครงสร้างทัวร์ ระบบจะนำทั้งฉากและลูกศรจากไฟล์มาแทนเฉพาะฉบับร่าง เว็บจริงยังไม่เปลี่ยน</li>
             <li>การกู้ Revision จะสร้างฉบับร่างก่อน ต้องเปิดตัวอย่างและเผยแพร่เอง จึงไม่เปลี่ยนหน้า Public ทันที</li>
             <li>เมนูประวัติระบบใช้ตรวจว่าใครทำงานชนิดใดกับรายการใด โดยไม่เก็บข้อความสนทนา Token หรือ Secret</li>
           </ul>
