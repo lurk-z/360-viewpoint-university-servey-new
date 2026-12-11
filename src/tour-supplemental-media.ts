@@ -22,7 +22,7 @@ function mediaUrl(fileName: string): string {
   return supplementalPanoramaUrl(fileName);
 }
 
-const fitmClassrooms: TourSupplementalMediaGroup = {
+export const fitmClassrooms: TourSupplementalMediaGroup = {
   id: 'fitm-sample-classrooms',
   title: { th: 'ห้องเรียนตัวอย่าง', en: 'Sample classrooms' },
   description: {

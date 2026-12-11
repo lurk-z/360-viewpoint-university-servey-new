@@ -29,6 +29,7 @@ import type { TourMapMode } from './TourMap';
 import { usePublicContent } from './usePublicContent';
 import { useTourStructure } from './useTourStructure';
 import {
+  fitmClassrooms,
   getDefaultSupplementalMediaItemId,
   getTourSupplementalMediaGroups,
   type TourSupplementalMediaGroup
@@ -76,6 +77,7 @@ interface AcademicSelection {
 interface SupplementalMediaSelection {
   readonly group: TourSupplementalMediaGroup;
   readonly initialItemId?: string;
+  readonly returnToDestinations: boolean;
 }
 
 export default function TourApp({ initialTourStructure, initialSceneId, lockTourStructure = false }: {
@@ -112,6 +114,7 @@ export default function TourApp({ initialTourStructure, initialSceneId, lockTour
   const viewerRef = useRef<TourViewerHandle>(null);
   const viewYawRef = useRef<number | undefined>(undefined);
   const [dialog, setDialog] = useState<DialogName>(null);
+  const [focusFitmDestinations, setFocusFitmDestinations] = useState(false);
   const [selectedInfoSelection, setSelectedInfoSelection] = useState<TourInfoSelection | null>(null);
   const [imageViewer, setImageViewer] = useState<ImageViewerState | null>(null);
   const [announcement, setAnnouncement] = useState('');
@@ -340,6 +343,7 @@ export default function TourApp({ initialTourStructure, initialSceneId, lockTour
   const openHeaderDialog = (name: Exclude<DialogName, 'info' | null>): void => {
     setHeaderMenuOpen(false);
     if (name === 'activities') setSelectedActivityId(undefined);
+    if (name === 'destinations') setFocusFitmDestinations(false);
     setDialog(name);
   };
 
@@ -347,18 +351,21 @@ export default function TourApp({ initialTourStructure, initialSceneId, lockTour
     setImageViewer({ images, index });
   };
 
-  const openSupplementalMedia = (group: TourSupplementalMediaGroup): void => {
+  const openSupplementalMedia = (group: TourSupplementalMediaGroup, returnToDestinations = false): void => {
     // Capture before lazy loading: the sample viewer may take focus while mounting.
     supplementalMediaTriggerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setSupplementalMediaSelection({
       group,
-      initialItemId: getDefaultSupplementalMediaItemId(activeSceneId, group)
+      initialItemId: getDefaultSupplementalMediaItemId(activeSceneId, group),
+      returnToDestinations
     });
   };
 
   const closeSupplementalMedia = (): void => {
     const trigger = supplementalMediaTriggerRef.current;
+    const returnToDestinations = supplementalMediaSelection?.returnToDestinations;
     setSupplementalMediaSelection(null);
+    if (returnToDestinations) return; // The reopened destinations dialog restores its own focus.
     window.requestAnimationFrame(() => {
       if (trigger?.isConnected && !trigger.closest('[inert]')) trigger.focus({ preventScroll: true });
     });
@@ -375,6 +382,12 @@ export default function TourApp({ initialTourStructure, initialSceneId, lockTour
   const openAcademics = (facultyId?: string, programId?: string): void => {
     setAcademicSelection({ facultyId, programId });
     setDialog('academics');
+  };
+
+  const openFitmDestinations = (): void => {
+    setAcademicSelection({});
+    setFocusFitmDestinations(true);
+    setDialog('destinations');
   };
 
   const openActivity = (activityId: string): void => {
@@ -643,6 +656,7 @@ export default function TourApp({ initialTourStructure, initialSceneId, lockTour
           initialFacultyId={academicSelection.facultyId}
           initialProgramId={academicSelection.programId}
           onClose={closeDialog}
+          onExploreFitm={openFitmDestinations}
           onNavigate={(sceneId) => {
             closeDialog();
             void navigate(sceneId);
@@ -689,12 +703,14 @@ export default function TourApp({ initialTourStructure, initialSceneId, lockTour
       <TourAboutDialog open={dialog === 'about'} locale={locale} onClose={closeDialog} />
       {dialog === 'destinations' ? (
         <TourDestinationDialog
-          open
+          open={!supplementalMediaSelection?.returnToDestinations}
           locale={locale}
           content={content}
           currentSceneId={activeSceneId}
+          focusFitm={focusFitmDestinations}
           onClose={closeDialog}
           onNavigate={(sceneId) => void navigate(sceneId)}
+          onPreviewClassrooms={() => openSupplementalMedia(fitmClassrooms, true)}
         />
       ) : null}
       <TourTextDialog

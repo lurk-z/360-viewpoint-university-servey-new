@@ -1845,14 +1845,41 @@ svg {
   text-align: center;
 }
 
-.destination-grid {
+.destination-results {
   display: grid;
   max-height: min(48dvh, 430px);
-  gap: 9px;
+  gap: 16px;
   padding: 2px 4px 2px 2px;
   overflow-y: auto;
   overscroll-behavior: contain;
+}
+
+.destination-grid {
+  display: grid;
+  gap: 9px;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.fitm-destination-section {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--fitm-surface);
+  padding: 11px;
+}
+
+.dialog-card .fitm-destination-section h3 {
+  margin: 1px 0 9px;
+}
+
+.fitm-destination-section .destination-card__copy strong,
+.fitm-destination-section .destination-card__copy small {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.destination-card--preview {
+  grid-column: 1 / -1;
 }
 
 .destination-card {
@@ -3026,8 +3053,11 @@ svg {
     display: inline-flex;
   }
 
-  .destination-grid {
+  .destination-results {
     max-height: min(50dvh, 420px);
+  }
+
+  .destination-grid {
     grid-template-columns: 1fr;
   }
 

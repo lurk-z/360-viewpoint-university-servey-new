@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { isSceneId, localizeContent, type ContentSource, type PublicContentSnapshot } from '../src/content';
 import type { Locale, SceneId } from '../src/tour-data';
+import { FITM_FACULTY_SLUG } from '../src/tour-destinations';
 import { message } from '../src/i18n';
 import { ModalDialog } from './ModalDialog';
 
@@ -14,6 +15,7 @@ interface FacultyProgramsDialogProps {
   readonly initialProgramId?: string;
   readonly onClose: () => void;
   readonly onNavigate: (sceneId: SceneId) => void;
+  readonly onExploreFitm: () => void;
 }
 
 function SourceLine({ source, locale }: { readonly source: ContentSource; readonly locale: Locale }) {
@@ -36,7 +38,8 @@ export default function FacultyProgramsDialog({
   initialFacultyId,
   initialProgramId,
   onClose,
-  onNavigate
+  onNavigate,
+  onExploreFitm
 }: FacultyProgramsDialogProps) {
   const [selectedFacultyId, setSelectedFacultyId] = useState<string>();
   const [selectedProgramId, setSelectedProgramId] = useState<string>();
@@ -118,6 +121,13 @@ export default function FacultyProgramsDialog({
               <p className="scene-alt-title">{localizeContent(selectedFaculty.name, alternativeLocale)}</p>
               <p>{localizeContent(selectedFaculty.description, locale)}</p>
               <SourceLine source={selectedFaculty.source} locale={locale} />
+              {selectedFaculty.slug === FITM_FACULTY_SLUG ? (
+                <div className="academics-program-faculty__actions">
+                  <button type="button" className="is-primary" onClick={onExploreFitm}>
+                    {message(locale, 'viewFitmDestinations')}
+                  </button>
+                </div>
+              ) : null}
             </div>
             <h3>{message(locale, 'programsLabel')}</h3>
             {facultyPrograms.length > 0 ? (

@@ -1,7 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { createFallbackContentSnapshot } from './content';
 import { getMapLandmarkScenes, tourScenes } from './tour-data';
+import { getTourDestinationResults } from './tour-destinations';
 
 const readSource = (path: string): string => readFileSync(resolve(process.cwd(), path), 'utf8');
 
@@ -12,10 +14,15 @@ describe('destination menu', () => {
   const styles = readSource('src/styles.css');
 
   it('lists important landmarks by default and searches every scene', () => {
-    expect(getMapLandmarkScenes().length).toBeGreaterThan(0);
-    expect(getMapLandmarkScenes().length).toBeLessThan(tourScenes.length);
-    expect(dialogSource).toContain('getMapLandmarkScenes()');
-    expect(dialogSource).toContain('tourScenes.filter');
+    const content = createFallbackContentSnapshot();
+    const result = getTourDestinationResults(tourScenes, content, '');
+    const featured = new Set(result.fitm.map(({ sceneId }) => sceneId));
+    expect(result.other.map(({ id }) => id)).toEqual(
+      getMapLandmarkScenes().filter(({ id }) => !featured.has(id)).map(({ id }) => id)
+    );
+    const hiddenScene = tourScenes.find(({ id, mapLandmark }) => !mapLandmark && !featured.has(id))!;
+    expect(result.other.some(({ id }) => id === hiddenScene.id)).toBe(false);
+    expect(getTourDestinationResults(tourScenes, content, hiddenScene.id).other).toContainEqual(hiddenScene);
     expect(dialogSource).toContain("type=\"search\"");
   });
 
