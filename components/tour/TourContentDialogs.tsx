@@ -53,7 +53,7 @@ export function TourInfoDialog({
             {hotspot.images.map((image, index) => (
               <figure key={`${image.src}-${index}`}>
                 <button className="info-gallery__button" type="button" aria-haspopup="dialog" aria-label={`${message(locale, 'openImage')}: ${localize(image.alt, locale)}`} onClick={() => onOpenImage(hotspot.images ?? [], index)}>
-                  <img src={image.src} alt={localize(image.alt, locale)} loading="lazy" />
+                  <img src={image.src} alt={localize(image.alt, locale)} loading="lazy" decoding="async" />
                   <span className="info-gallery__zoom" aria-hidden="true">
                     <TourIcon><path d="m15 15 5 5M10.5 17a6.5 6.5 0 1 1 0-13 6.5 6.5 0 0 1 0 13ZM8 10.5h5M10.5 8v5" /></TourIcon>
                   </span>
@@ -97,7 +97,7 @@ export function TourImageDialog({
                 <TourIcon><path d="m15 18-6-6 6-6" /></TourIcon>
               </button>
             ) : null}
-            <img src={activeImage.src} alt={localize(activeImage.alt, locale)} />
+            <img src={activeImage.src} alt={localize(activeImage.alt, locale)} decoding="async" />
             {images.length > 1 ? (
               <button className="info-lightbox__nav info-lightbox__nav--next" type="button" aria-label={message(locale, 'nextImage')} onClick={() => onMove(1)}>
                 <TourIcon><path d="m9 18 6-6-6-6" /></TourIcon>

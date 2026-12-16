@@ -27,37 +27,45 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-async function cacheFirst(request) {
-  const cached = await caches.match(request);
-  if (cached) return cached;
-
-  const response = await fetch(request);
-  if (response.ok) {
-    const cache = await caches.open(CACHE_NAME);
-    await cache.put(request, response.clone());
-  }
-  return response;
+function saveResponse(key, response) {
+  if (!response.ok || response.status === 206) return undefined;
+  const copy = response.clone();
+  // Let the viewer start reading the original body before the disk write ends.
+  return caches.open(CACHE_NAME).then((cache) => cache.put(key, copy)).catch(() => {
+    void copy.body?.cancel().catch(() => undefined);
+  });
 }
 
-async function networkFirst(request, navigation = false, forceFresh = false) {
-  try {
-    const networkRequest = forceFresh ? new Request(request, { cache: 'no-store' }) : request;
-    const response = await fetch(networkRequest);
-    if (response.ok) {
-      const cache = await caches.open(CACHE_NAME);
-      await cache.put(navigation ? '/' : request, response.clone());
-    }
-    return response;
-  } catch {
-    const fallback = await caches.match(navigation ? '/' : request);
-    return fallback ?? Response.error();
-  }
+function respondWithBackgroundCache(event, result) {
+  event.waitUntil(result.then(({ saved }) => saved).catch(() => undefined));
+  event.respondWith(result.then(({ response }) => response));
+}
+
+function cacheFirst(event) {
+  const { request } = event;
+  const result = caches.match(request).catch(() => undefined).then(async (hit) => {
+    if (hit) return { response: hit };
+    const response = await fetch(request);
+    return { response, saved: saveResponse(request, response) };
+  });
+  respondWithBackgroundCache(event, result);
+}
+
+function networkFirst(event, key = event.request, { forceFresh = false, store = true } = {}) {
+  const request = forceFresh ? new Request(event.request, { cache: 'no-store' }) : event.request;
+  const result = fetch(request).then((response) => ({
+    response,
+    saved: store ? saveResponse(key, response) : undefined
+  })).catch(async () => ({
+    response: (await caches.match(key).catch(() => undefined)) ?? Response.error()
+  }));
+  respondWithBackgroundCache(event, result);
 }
 
 function isSceneAsset(url) {
   const parsed = new URL(url, self.location.origin);
   return (parsed.origin === self.location.origin
-    && /^\/mainimages\/[^/]+\.jpe?g$/i.test(parsed.pathname))
+    && /^\/mainimages\/.*\.(?:jpe?g|png|webp)$/i.test(parsed.pathname))
     || /\/storage\/v1\/object\/public\/tour-panoramas\//i.test(parsed.pathname);
 }
 
@@ -99,22 +107,23 @@ self.addEventListener('fetch', (event) => {
 
   const isRemotePanorama = /\/storage\/v1\/object\/public\/tour-panoramas\//i.test(url.pathname);
   if (url.origin !== self.location.origin) {
-    if (isRemotePanorama) event.respondWith(cacheFirst(event.request));
+    if (isRemotePanorama) cacheFirst(event);
     return;
   }
 
   if (event.request.mode === 'navigate') {
-    event.respondWith(networkFirst(event.request, true));
+    // Don't persist Admin or preview HTML, or replace the offline start page with a deep link.
+    if (url.pathname === '/') networkFirst(event, '/', { store: url.search === '' });
     return;
   }
 
   const isTourImage = url.pathname.startsWith('/mainimages/')
-    && /\.(?:jpe?g|png)$/i.test(url.pathname);
+    && /\.(?:jpe?g|png|webp)$/i.test(url.pathname);
   const isLiveTourApi = url.pathname === '/api/content' || url.pathname === '/api/tour-structure';
 
-  event.respondWith(
-    isTourImage
-      ? cacheFirst(event.request)
-      : networkFirst(event.request, false, isLiveTourApi)
-  );
+  if (isTourImage || url.pathname.startsWith('/_next/static/') || SHELL_ASSETS.slice(1).includes(url.pathname)) {
+    cacheFirst(event);
+  } else if (isLiveTourApi) {
+    networkFirst(event, event.request, { forceFresh: true });
+  }
 });

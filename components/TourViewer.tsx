@@ -7,6 +7,7 @@ import {
   useRef
 } from 'react';
 import {
+  Cache,
   EquirectangularAdapter,
   Viewer,
   events as viewerEvents
@@ -20,12 +21,14 @@ import {
 } from '@photo-sphere-viewer/markers-plugin';
 import {
   VirtualTourPlugin,
+  type VirtualTourPluginConfig,
   events as virtualTourEvents
 } from '@photo-sphere-viewer/virtual-tour-plugin';
 import {
   getTourInfoGeometrySignature,
   getTourNavigationSignature,
   getTourViewerInventorySignature,
+  getNavigationHotspots,
   getScene,
   localize,
   toDegrees,
@@ -40,11 +43,14 @@ import {
   getSceneTransitionOptions
 } from '../src/viewer-transition';
 import { installPanoramaEnhancement } from '../src/panorama-enhancement';
+import {
+  allowsPanoramaPrefetch, fetchSmallPanoramaBlob, getNextPanoramaToPrefetch, isMobileTourDevice
+} from '../src/mobile-tour-performance';
 import { resolveTourScene, type PublicContentSnapshot } from '../src/content';
 import { buildInfoMarkers, createNavigationArrowElement } from './tour/viewer/viewer-elements';
 import { buildTourNodes, getSceneNavigationSignature } from './tour/viewer/viewer-nodes';
 import useNavigationHotReload from './tour/viewer/useNavigationHotReload';
-import type { NavigationPositionPreview, TourViewerHandle, ViewerCallbacks } from './tour/viewer/types';
+import type { NavigationPositionPreview, TourSceneLoadState, TourViewerHandle, ViewerCallbacks } from './tour/viewer/types';
 
 export type { NavigationPositionPreview, TourViewerHandle } from './tour/viewer/types';
 
@@ -57,6 +63,8 @@ interface TourViewerProps {
   readonly onReady: (sceneId: SceneId) => void;
   readonly onSceneChange: (sceneId: SceneId) => void;
   readonly onError: () => void;
+  readonly onSceneLoad?: (state: TourSceneLoadState | null) => void;
+  readonly prefetchEnabled?: boolean;
   readonly onAutorotate: (enabled: boolean) => void;
   readonly onViewYaw?: (yaw: number) => void;
   readonly navigationPlacementHotspotId?: string;
@@ -71,6 +79,27 @@ interface PreservedViewerState {
   readonly zoom: number;
 }
 
+// The plugin's own arrow handler doesn't await setCurrentNode. The viewer's
+// panorama error event handles the mobile UI, so don't leave a rejected promise.
+class MobileVirtualTourPlugin extends VirtualTourPlugin {
+  private pending?: { readonly id: string; readonly result: Promise<boolean> };
+
+  static override withConfig(config: VirtualTourPluginConfig): ReturnType<typeof VirtualTourPlugin.withConfig> {
+    return [MobileVirtualTourPlugin, config];
+  }
+
+  override setCurrentNode(...args: Parameters<VirtualTourPlugin['setCurrentNode']>): Promise<boolean> {
+    const [id, options] = args;
+    // The touch button and the viewer may both see the same gesture.
+    if (this.pending?.id === id && !options?.forceUpdate) return this.pending.result;
+    const result = super.setCurrentNode(...args).catch(() => false).finally(() => {
+      if (this.pending?.result === result) this.pending = undefined;
+    });
+    this.pending = { id, result };
+    return result;
+  }
+}
+
 const TourViewer = forwardRef<TourViewerHandle, TourViewerProps>(function TourViewer(
   {
     initialSceneId,
@@ -81,6 +110,8 @@ const TourViewer = forwardRef<TourViewerHandle, TourViewerProps>(function TourVi
     onReady,
     onSceneChange,
     onError,
+    onSceneLoad,
+    prefetchEnabled = true,
     onAutorotate,
     onViewYaw,
     navigationPlacementHotspotId,
@@ -95,6 +126,10 @@ const TourViewer = forwardRef<TourViewerHandle, TourViewerProps>(function TourVi
   const virtualTourRef = useRef<VirtualTourPlugin | null>(null);
   const autorotateRef = useRef<AutorotatePlugin | null>(null);
   const viewAnimationIdRef = useRef(0);
+  const pendingSceneRef = useRef<SceneId | null>(null);
+  const prefetchEnabledRef = useRef(prefetchEnabled);
+  const updatePrefetchRef = useRef<(() => void) | null>(null);
+  prefetchEnabledRef.current = prefetchEnabled;
   const viewerGenerationRef = useRef(0);
   const preservedViewerStateRef = useRef<PreservedViewerState | null>(null);
   const refreshMarkersRef = useRef<(() => void) | null>(null);
@@ -109,6 +144,7 @@ const TourViewer = forwardRef<TourViewerHandle, TourViewerProps>(function TourVi
     onReady,
     onSceneChange,
     onError,
+    onSceneLoad,
     onAutorotate,
     onViewYaw,
     navigationPlacementHotspotId,
@@ -122,6 +158,7 @@ const TourViewer = forwardRef<TourViewerHandle, TourViewerProps>(function TourVi
     onReady,
     onSceneChange,
     onError,
+    onSceneLoad,
     onAutorotate,
     onViewYaw,
     navigationPlacementHotspotId,
@@ -138,11 +175,12 @@ const TourViewer = forwardRef<TourViewerHandle, TourViewerProps>(function TourVi
       const plugin = virtualTourRef.current;
       const viewer = viewerRef.current;
       if (!plugin || !viewer) return;
+      if (pendingSceneRef.current === sceneId) return;
       const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       viewAnimationIdRef.current += 1;
-      await viewer.stopAnimation();
+      if (!isMobileTourDevice()) await viewer.stopAnimation();
       if (viewerRef.current !== viewer || virtualTourRef.current !== plugin) return;
-      await plugin.setCurrentNode(sceneId, getSceneTransitionOptions(false, reducedMotion));
+      await plugin.setCurrentNode(sceneId, getSceneTransitionOptions(false, reducedMotion, isMobileTourDevice()));
     },
     reset: (sceneId, animate = false) => {
       const viewer = viewerRef.current;
@@ -150,7 +188,7 @@ const TourViewer = forwardRef<TourViewerHandle, TourViewerProps>(function TourVi
       viewAnimationIdRef.current += 1;
       void viewer.stopAnimation();
       const scene = getScene(sceneId);
-      if (animate && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      if (animate && !isMobileTourDevice() && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
         void viewer.animate({
           yaw: toDegrees(scene.initialView.yaw),
           pitch: toDegrees(scene.initialView.pitch),
@@ -192,6 +230,48 @@ const TourViewer = forwardRef<TourViewerHandle, TourViewerProps>(function TourVi
     const initializeFrame = window.requestAnimationFrame(() => {
       if (disposed || viewerGenerationRef.current !== generation) return;
       const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const mobileMode = isMobileTourDevice();
+      let viewerReady = false;
+      let previousSceneId: SceneId | undefined;
+      let prefetchTimer: number | undefined;
+      let prefetchRequest: AbortController | undefined;
+      let lastProgress = -1;
+
+      const cancelPrefetch = (): void => {
+        window.clearTimeout(prefetchTimer);
+        prefetchRequest?.abort();
+        prefetchRequest = undefined;
+      };
+
+      const canPrefetch = (): boolean => {
+        const connection = (navigator as Navigator & {
+          connection?: { saveData?: boolean; effectiveType?: string };
+        }).connection;
+        return mobileMode && viewerReady && !disposed && !pendingSceneRef.current && prefetchEnabledRef.current
+          && document.visibilityState === 'visible' && navigator.onLine && allowsPanoramaPrefetch(connection);
+      };
+
+      const schedulePrefetch = (): void => {
+        cancelPrefetch();
+        if (!canPrefetch()) return;
+        prefetchTimer = window.setTimeout(() => {
+          if (!canPrefetch()) return;
+          const node = virtualTourPlugin.getCurrentNode();
+          if (!node) return;
+          const scene = getScene(node.id as SceneId);
+          const target = getNextPanoramaToPrefetch(getNavigationHotspots(scene), viewer.getPosition().yaw * 180 / Math.PI,
+            previousSceneId, (id) => tourScenes.find((candidate) => candidate.id === id));
+          const url = target?.panorama;
+          if (!url || url === scene.panorama || Cache.get(url, url)) return;
+          const request = new AbortController();
+          prefetchRequest = request;
+          void fetchSmallPanoramaBlob(url, request.signal).then((blob) => {
+            if (blob && !request.signal.aborted && canPrefetch()) Cache.add(url, url, blob);
+          }).catch(() => undefined).finally(() => {
+            if (prefetchRequest === request) prefetchRequest = undefined;
+          });
+        }, 450);
+      };
     const viewer = new Viewer({
       container,
       navbar: false,
@@ -200,7 +280,7 @@ const TourViewer = forwardRef<TourViewerHandle, TourViewerProps>(function TourVi
       maxFov: 100,
       canvasBackground: '#082f49',
       adapter: EquirectangularAdapter.withConfig({
-        shader: true,
+        shader: !mobileMode,
         useXmpData: false
       }),
       defaultTransition: { effect: 'fade', speed: reducedMotion ? 0 : 650, rotation: false },
@@ -214,19 +294,35 @@ const TourViewer = forwardRef<TourViewerHandle, TourViewerProps>(function TourVi
           autorotateSpeed: '-1.2rpm',
           autorotatePitch: 0
         }),
-        VirtualTourPlugin.withConfig({
+        (mobileMode ? MobileVirtualTourPlugin : VirtualTourPlugin).withConfig({
           nodes: buildTourNodes(navigationPreviewRef.current),
           startNodeId: startSceneId,
           positionMode: 'manual',
           renderMode: '2d',
           preload: false,
-          transitionOptions: (_toNode, _fromNode, fromLink) => {
+          transitionOptions: (toNode, fromNode, fromLink) => {
             viewAnimationIdRef.current += 1;
             void viewerRef.current?.stopAnimation();
-            return getSceneTransitionOptions(Boolean(fromLink), reducedMotion);
+            cancelPrefetch();
+            const options = getSceneTransitionOptions(Boolean(fromLink), reducedMotion, mobileMode);
+            if (!mobileMode) return options;
+            const sceneId = toNode.id as SceneId;
+            if (viewerReady && fromNode) {
+              pendingSceneRef.current = sceneId;
+              callbacksRef.current.onSceneLoad?.({ sceneId, status: 'loading' });
+            }
+            const { yaw, pitch, zoom } = getScene(sceneId).initialView;
+            return {
+              ...options,
+              rotateTo: { yaw: yaw * Math.PI / 180, pitch: pitch * Math.PI / 180 },
+              zoomTo: zoom
+            };
           },
           arrowStyle: {
-            element: (link) => createNavigationArrowElement(link, callbacksRef.current),
+            element: (link) => createNavigationArrowElement(link, callbacksRef.current, mobileMode ? () => {
+              // Tap directly: the viewer's double-click window can swallow a fast second tap.
+              void virtualTourRef.current?.setCurrentNode(link.nodeId, undefined, link);
+            } : undefined),
             className: 'tour-arrow-marker',
             size: { width: 80, height: 60 }
           },
@@ -244,11 +340,13 @@ const TourViewer = forwardRef<TourViewerHandle, TourViewerProps>(function TourVi
     const markersPlugin = viewer.getPlugin<MarkersPlugin>(MarkersPlugin);
     const autorotatePlugin = viewer.getPlugin<AutorotatePlugin>(AutorotatePlugin);
     const virtualTourPlugin = viewer.getPlugin<VirtualTourPlugin>(VirtualTourPlugin);
-    const disposePanoramaEnhancement = installPanoramaEnhancement(viewer.renderer);
+    const disposePanoramaEnhancement = mobileMode ? () => undefined : installPanoramaEnhancement(viewer.renderer);
     viewerRef.current = viewer;
     markersRef.current = markersPlugin;
     autorotateRef.current = autorotatePlugin;
     virtualTourRef.current = virtualTourPlugin;
+    updatePrefetchRef.current = schedulePrefetch;
+    document.addEventListener('visibilitychange', schedulePrefetch);
     sceneNavigationSignaturesRef.current = new Map(tourScenes.map((scene) => [
       scene.id,
       getSceneNavigationSignature(scene, navigationPreviewRef.current)
@@ -273,14 +371,37 @@ const TourViewer = forwardRef<TourViewerHandle, TourViewerProps>(function TourVi
     };
 
     viewer.addEventListener(viewerEvents.LoadProgressEvent.type, ({ progress }) => {
-      if (disposed) return;
-      callbacksRef.current.onProgress(Math.max(0, Math.min(100, Math.round(progress))));
+      if (disposed || viewerReady) return;
+      const step = Math.max(0, Math.min(100, Math.floor(progress / 5) * 5));
+      if (step === lastProgress) return;
+      lastProgress = step;
+      callbacksRef.current.onProgress(step);
     });
     viewer.addEventListener(viewerEvents.PanoramaErrorEvent.type, () => {
-      if (!disposed) callbacksRef.current.onError();
+      if (disposed) return;
+      const sceneId = pendingSceneRef.current;
+      pendingSceneRef.current = null;
+      if (mobileMode && viewerReady && sceneId) {
+        // Keep the current scene visible and offer a retry using the app's controls.
+        const frame = window.requestAnimationFrame(() => {
+          settleFrames.delete(frame);
+          if (disposed || pendingSceneRef.current) return;
+          viewer.hideError();
+          const current = virtualTourPlugin.getCurrentNode();
+          if (!current) return;
+          // PSV clears navigation and markers at the start of a load.
+          virtualTourPlugin.updateNode({ id: current.id, links: current.links ?? [] });
+          markersPlugin.setMarkers(buildInfoMarkers(current.id as SceneId, callbacksRef.current));
+        });
+        settleFrames.add(frame);
+        callbacksRef.current.onSceneLoad?.({ sceneId, status: 'error' });
+      } else {
+        callbacksRef.current.onError();
+      }
     });
     viewer.addEventListener(viewerEvents.ReadyEvent.type, () => {
       if (disposed) return;
+      viewerReady = true;
       const node = virtualTourPlugin.getCurrentNode();
       const sceneId = (node?.id as SceneId | undefined) ?? startSceneId;
       callbacksRef.current.onReady(sceneId);
@@ -326,9 +447,15 @@ const TourViewer = forwardRef<TourViewerHandle, TourViewerProps>(function TourVi
     virtualTourPlugin.addEventListener(virtualTourEvents.NodeChangedEvent.type, ({ node, data }) => {
       if (disposed) return;
       const sceneId = node.id as SceneId;
+      previousSceneId = data.fromNode?.id as SceneId | undefined;
+      if (pendingSceneRef.current !== null) {
+        pendingSceneRef.current = null;
+        callbacksRef.current.onSceneLoad?.(null);
+      }
+      schedulePrefetch();
       callbacksRef.current.onSceneChange(sceneId);
       markersPlugin.setMarkers(buildInfoMarkers(sceneId, callbacksRef.current));
-      if (restoringInitialView && sceneId === startSceneId) return;
+      if (mobileMode || (restoringInitialView && sceneId === startSceneId)) return;
       const animationId = ++viewAnimationIdRef.current;
       const settleAfterArrow = Boolean(data.fromLink) && !reducedMotion;
       const settleFrame = window.requestAnimationFrame(() => {
@@ -352,6 +479,11 @@ const TourViewer = forwardRef<TourViewerHandle, TourViewerProps>(function TourVi
       cleanupViewer = () => {
         if (disposed) return;
         disposed = true;
+        cancelPrefetch();
+        document.removeEventListener('visibilitychange', schedulePrefetch);
+        updatePrefetchRef.current = null;
+        pendingSceneRef.current = null;
+        callbacksRef.current.onSceneLoad?.(null);
         viewAnimationIdRef.current += 1;
         settleFrames.forEach((frame) => window.cancelAnimationFrame(frame));
         settleFrames.clear();
@@ -392,6 +524,10 @@ const TourViewer = forwardRef<TourViewerHandle, TourViewerProps>(function TourVi
       }
     };
   }, [initialSceneId, viewerInventorySignature]);
+
+  useEffect(() => {
+    updatePrefetchRef.current?.();
+  }, [prefetchEnabled]);
 
   useNavigationHotReload({
     pluginRef: virtualTourRef,

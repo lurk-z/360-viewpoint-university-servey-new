@@ -8,6 +8,7 @@ import type {
   TourSupplementalMediaItem
 } from '../src/tour-supplemental-media';
 import { installPanoramaEnhancement } from '../src/panorama-enhancement';
+import { isMobileTourDevice } from '../src/mobile-tour-performance';
 import { ModalDialog } from './ModalDialog';
 
 interface TourSupplementalMediaDialogProps {
@@ -22,42 +23,60 @@ function PanoramaPreview({ item, locale }: {
   readonly locale: Locale;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const viewerRef = useRef<Viewer | null>(null);
   const [progress, setProgress] = useState(0);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
-    setProgress(0);
-    setFailed(false);
+    const mobileMode = isMobileTourDevice();
     let viewer: Viewer;
     try {
       viewer = new Viewer({
         container,
-        panorama: item.src,
-        caption: localize(item.title, locale),
         navbar: ['zoom', 'move', 'fullscreen'],
         defaultZoomLvl: 24,
         minFov: 35,
         maxFov: 100,
         canvasBackground: '#082f49',
-        adapter: EquirectangularAdapter.withConfig({ shader: true, useXmpData: false })
+        adapter: EquirectangularAdapter.withConfig({ shader: !mobileMode, useXmpData: false })
       });
     } catch {
       setFailed(true);
       return;
     }
-    const disposeEnhancement = installPanoramaEnhancement(viewer.renderer);
+    viewerRef.current = viewer;
+    const disposeEnhancement = mobileMode ? () => undefined : installPanoramaEnhancement(viewer.renderer);
     viewer.addEventListener(viewerEvents.LoadProgressEvent.type, ({ progress: nextProgress }) => {
-      setProgress(Math.max(0, Math.min(100, Math.round(nextProgress))));
+      setProgress(Math.max(0, Math.min(100, Math.floor(nextProgress / 5) * 5)));
     });
-    viewer.addEventListener(viewerEvents.PanoramaLoadedEvent.type, () => setProgress(100));
-    viewer.addEventListener(viewerEvents.PanoramaErrorEvent.type, () => setFailed(true));
     return () => {
+      viewerRef.current = null;
       disposeEnhancement();
       viewer.destroy();
     };
-  }, [item.id, item.src, item.title, locale]);
+  }, []);
+
+  useEffect(() => {
+    const viewer = viewerRef.current;
+    if (!viewer) return;
+    let current = true;
+    setProgress(0);
+    setFailed(false);
+    // Deferring the load avoids racing the initial Strict Mode mount/cleanup.
+    const frame = window.requestAnimationFrame(() => {
+      void viewer.setPanorama(item.src, { showLoader: false, transition: false }).then((loaded) => {
+        if (current && loaded) setProgress(100);
+      }).catch(() => {
+        if (current) setFailed(true);
+      });
+    });
+    return () => {
+      current = false;
+      window.cancelAnimationFrame(frame);
+    };
+  }, [item.src]);
 
   return (
     <div className="supplemental-panorama">
@@ -103,6 +122,7 @@ function FloorPlanPreview({ item, locale }: {
           src={item.src}
           alt={localize(item.title, locale)}
           style={{ width: `${zoom * 100}%` }}
+          decoding="async"
           draggable={false}
         />
       </div>

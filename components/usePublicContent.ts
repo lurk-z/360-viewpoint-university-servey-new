@@ -37,7 +37,7 @@ export function usePublicContent(): PublicContentState {
     if (requestRef.current) return requestRef.current;
     const controller = new AbortController();
     requestControllerRef.current = controller;
-    const request = fetch('/api/content', { cache: 'no-store', signal: controller.signal })
+    const request = fetch('/api/content', { cache: 'no-store', priority: 'low', signal: controller.signal })
       .then(async (response) => {
         if (!response.ok) throw new Error(`Content request failed with ${response.status}`);
         const snapshot: unknown = await response.json();
@@ -65,6 +65,7 @@ export function usePublicContent(): PublicContentState {
     const request = fetch('/api/content', {
       method: 'HEAD',
       cache: 'no-store',
+      priority: 'low',
       signal: controller.signal
     })
       .then(async (response) => {

@@ -58,7 +58,7 @@ export default function AdminTourSceneForm({ data, scene, assets, role, assetSta
         <div className="admin-tour-map-editor" onClick={(event) => {
           const rect = event.currentTarget.getBoundingClientRect();
           setMap((event.clientX - rect.left) / rect.width * data.map.width, (event.clientY - rect.top) / rect.height * data.map.height);
-        }}><img src={data.map.image} alt="แผนที่สำหรับวางฉาก" /><span style={{ left: `${scene.mapPosition.x / data.map.width * 100}%`, top: `${scene.mapPosition.y / data.map.height * 100}%` }} /></div>
+        }}><img src={data.map.image} alt="แผนที่สำหรับวางฉาก" loading="lazy" decoding="async" /><span style={{ left: `${scene.mapPosition.x / data.map.width * 100}%`, top: `${scene.mapPosition.y / data.map.height * 100}%` }} /></div>
         <small>คลิกบนแผนที่เพื่อย้ายตำแหน่งฉาก</small>
       </fieldset>
     </div>

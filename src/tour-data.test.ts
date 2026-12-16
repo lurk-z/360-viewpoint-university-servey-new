@@ -1129,6 +1129,15 @@ describe('viewer scene transitions', () => {
       rotation: false
     });
   });
+
+  it('shows the next mobile scene without an animated transition', () => {
+    expect(getSceneTransitionOptions(true, false, true)).toEqual({
+      showLoader: false,
+      effect: 'none',
+      speed: 0,
+      rotation: false
+    });
+  });
 });
 
 describe('translations', () => {

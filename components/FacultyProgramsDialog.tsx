@@ -188,6 +188,7 @@ export default function FacultyProgramsDialog({
                 src={selectedProgram.images?.[0]?.src ?? selectedProgram.imageUrl}
                 alt={localizeContent(selectedProgram.images?.[0]?.alt ?? selectedProgram.name, locale)}
                 loading="lazy"
+                decoding="async"
               />
             ) : null}
             <p className="academics-program-summary">{localizeContent(selectedProgram.summary, locale)}</p>

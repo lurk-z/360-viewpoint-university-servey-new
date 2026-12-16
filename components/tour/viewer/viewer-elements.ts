@@ -5,7 +5,11 @@ import { goDownToScene, goToScene, message } from '../../../src/i18n';
 import { getInfoHotspots, getScene, localize, toDegrees, type SceneId } from '../../../src/tour-data';
 import type { ViewerCallbacks } from './types';
 
-export function createNavigationArrowElement(link: VirtualTourLink, callbacks: ViewerCallbacks): HTMLElement {
+export function createNavigationArrowElement(
+  link: VirtualTourLink,
+  callbacks: ViewerCallbacks,
+  onActivate?: () => void
+): HTMLElement {
   const target = resolveTourScene(getScene(link.nodeId as SceneId), callbacks.content);
   const targetTitle = localize(target.title, callbacks.locale);
   const direction = link.data?.direction === 'down' ? 'down' : 'standard';
@@ -23,6 +27,7 @@ export function createNavigationArrowElement(link: VirtualTourLink, callbacks: V
       ? goDownToScene(callbacks.locale, targetTitle)
       : goToScene(callbacks.locale, targetTitle)
   );
+  if (onActivate) handleTapAndClick(button, onActivate);
 
   const label = document.createElement('span');
   label.className = 'tour-arrow__label';
@@ -47,6 +52,35 @@ export function createNavigationArrowElement(link: VirtualTourLink, callbacks: V
   icon.append(svg);
   button.append(label, icon);
   return button;
+}
+
+function handleTapAndClick(button: HTMLButtonElement, activate: () => void): void {
+  const movementThreshold = 10;
+  let start: { id: number; x: number; y: number } | null = null;
+  let suppressClickUntil = 0;
+  const moved = (event: PointerEvent): boolean => Boolean(start
+    && Math.hypot(event.clientX - start.x, event.clientY - start.y) > movementThreshold);
+  button.addEventListener('pointerdown', (event) => {
+    if (event.pointerType === 'mouse' || !event.isPrimary) return;
+    start = { id: event.pointerId, x: event.clientX, y: event.clientY };
+  });
+  button.addEventListener('pointermove', (event) => {
+    if (event.pointerId === start?.id && moved(event)) start = null;
+  });
+  button.addEventListener('pointercancel', (event) => {
+    if (event.pointerId === start?.id) start = null;
+  });
+  button.addEventListener('pointerup', (event) => {
+    if (event.pointerId !== start?.id) return;
+    const isTap = !moved(event);
+    start = null;
+    if (!isTap) return;
+    suppressClickUntil = performance.now() + 750;
+    activate();
+  });
+  button.addEventListener('click', (event) => {
+    if (event.detail === 0 || performance.now() >= suppressClickUntil) activate();
+  });
 }
 
 export function buildInfoMarkers(sceneId: SceneId, callbacks: ViewerCallbacks): MarkerConfig[] {

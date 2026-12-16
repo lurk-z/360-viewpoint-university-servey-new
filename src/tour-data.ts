@@ -2517,14 +2517,18 @@ export function getTourStructureSignature(): string {
   })));
 }
 
+// The active structure is replaced as a unit. Cache these derived keys so UI
+// renders during loading, navigation and dialog changes don't scan the tour.
+let structureSignatures: Partial<Record<'inventory' | 'navigation' | 'info' | 'map', string>> = {};
+
 /** Rebuilds the viewer only when its scene inventory or panorama source changes. */
 export function getTourViewerInventorySignature(): string {
-  return JSON.stringify(tourScenes.map((scene) => ({ id: scene.id, panorama: scene.panorama })));
+  return structureSignatures.inventory ??= JSON.stringify(tourScenes.map((scene) => ({ id: scene.id, panorama: scene.panorama })));
 }
 
 /** Updates Virtual Tour links in place when navigation geometry changes. */
 export function getTourNavigationSignature(): string {
-  return JSON.stringify(tourScenes.map((scene) => ({
+  return structureSignatures.navigation ??= JSON.stringify(tourScenes.map((scene) => ({
     id: scene.id,
     hotspots: scene.hotspots.filter((hotspot) => hotspot.type === 'scene').map((hotspot) => ({
       id: hotspot.id,
@@ -2538,7 +2542,7 @@ export function getTourNavigationSignature(): string {
 
 /** Refreshes current Info markers without reloading the panorama. */
 export function getTourInfoGeometrySignature(): string {
-  return JSON.stringify(tourScenes.map((scene) => ({
+  return structureSignatures.info ??= JSON.stringify(tourScenes.map((scene) => ({
     id: scene.id,
     hotspots: scene.hotspots.filter((hotspot) => hotspot.type === 'info').map((hotspot) => ({
       id: hotspot.id,
@@ -2550,7 +2554,7 @@ export function getTourInfoGeometrySignature(): string {
 
 /** Rebuilds Leaflet only when its image, markers, positions, or route graph changes. */
 export function getTourMapStructureSignature(): string {
-  return JSON.stringify({
+  return structureSignatures.map ??= JSON.stringify({
     map: tourMap,
     scenes: tourScenes.map((scene) => ({
       id: scene.id,
@@ -2574,6 +2578,7 @@ export function activateTourStructure(
   sceneIds = scenes.map((scene) => scene.id);
   sceneById = new Map(scenes.map((scene) => [scene.id, scene]));
   tourMap = map;
+  structureSignatures = {};
 }
 
 export function resetTourStructure(): void {

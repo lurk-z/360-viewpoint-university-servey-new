@@ -64,7 +64,7 @@ export default function AdminImageGalleryFields({
               {media.map((item) => <option value={item.url} key={item.url}>{item.name}</option>)}
             </select></label>
           ) : null}
-          {row.src ? <img className="admin-gallery-fields__preview" src={row.src} alt="" /> : null}
+          {row.src ? <img className="admin-gallery-fields__preview" src={row.src} alt="" loading="lazy" decoding="async" /> : null}
           <label><span>URL รูปภาพ</span><input name="imageSrc" type="text" value={row.src} onChange={(event) => update(row.key, { src: event.target.value })} required={required || rows.length > 0} /></label>
           <label><span>คำอธิบายรูป (ไทย)</span><input name="imageAltTh" value={row.altTh} onChange={(event) => update(row.key, { altTh: event.target.value })} required={required || rows.length > 0} /></label>
           <label><span>Image description (English)</span><input name="imageAltEn" value={row.altEn} onChange={(event) => update(row.key, { altEn: event.target.value })} required={required || rows.length > 0} /></label>

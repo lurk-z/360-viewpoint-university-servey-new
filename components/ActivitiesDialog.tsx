@@ -95,7 +95,7 @@ export default function ActivitiesDialog({
             <p className="scene-alt-title">{localizeContent(selected.title, alternativeLocale)}</p>
             {(selected.images?.[0]?.src || selected.imageUrl) ? (
               <button className="activities-image-button" type="button" onClick={() => onOpenImage(selected)}>
-                <img src={selected.images?.[0]?.src ?? selected.imageUrl} alt={localizeContent(selected.images?.[0]?.alt ?? selected.title, locale)} loading="lazy" />
+                <img src={selected.images?.[0]?.src ?? selected.imageUrl} alt={localizeContent(selected.images?.[0]?.alt ?? selected.title, locale)} loading="lazy" decoding="async" />
               </button>
             ) : null}
             <dl className="activities-facts"><dt>{message(locale, 'activityDate')}</dt><dd>{activityDate(selected, locale)}</dd></dl>

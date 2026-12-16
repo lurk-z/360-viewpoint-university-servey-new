@@ -608,6 +608,43 @@ svg {
   font-weight: 700;
 }
 
+.scene-loader--navigation {
+  z-index: 66;
+  top: 12px;
+  right: 12px;
+  max-width: calc(100% - 24px);
+}
+
+.mobile-map-preview {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: #173d50;
+}
+
+.mobile-map-preview img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.mobile-map-preview svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.mobile-map-preview__marker {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  border: 2px solid white;
+  border-radius: 50%;
+  background: #16a34a;
+  transform: translate(-50%, -50%);
+}
+
 .spinner {
   width: 16px;
   height: 16px;
@@ -3920,5 +3957,17 @@ svg {
   .guided-tour span,
   .guided-tour strong {
     font-size: 0.64rem;
+  }
+}
+
+@media (max-width: 1024px) and (any-pointer: coarse) {
+  .app-header, .scene-panel, .viewer-help, .app-dialog::backdrop, .viewer-shell .intro, .persistent-tour-map,
+  .compact-scene-summary, .compact-tour-dock, .compact-tool-popover {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  .tour-map-loading {
+    animation: none;
   }
 }

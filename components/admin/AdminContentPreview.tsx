@@ -15,7 +15,7 @@ export default function AdminContentPreview({ kind, data }: {
   return (
     <AdminLazyDetails className="admin-preview" summary="ดูตัวอย่างฉบับร่าง">
       <article className="admin-preview__card">
-        {imageUrl ? <img src={imageUrl} alt="" /> : null}
+        {imageUrl ? <img src={imageUrl} alt="" loading="lazy" decoding="async" /> : null}
         <div lang="th"><small>ภาษาไทย</small><h3>{localizedField(data, nameKey, 'th')}</h3><p>{localizedField(data, 'description', 'th')}</p></div>
         <div lang="en"><small>ENGLISH</small><h3>{localizedField(data, nameKey, 'en')}</h3><p>{localizedField(data, 'description', 'en')}</p></div>
         <footer>แหล่งอ้างอิง: {localizedField(sourceData, 'label', 'th') || '-'}</footer>

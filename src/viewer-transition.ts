@@ -7,9 +7,10 @@ export const ARROW_SETTLE_DURATION = 450;
 /** Builds a motion-safe transition for arrow and non-arrow scene navigation. */
 export function getSceneTransitionOptions(
   fromArrow: boolean,
-  reducedMotion: boolean
+  reducedMotion: boolean,
+  mobile = false
 ): VirtualTourTransitionOptions {
-  if (reducedMotion) {
+  if (reducedMotion || mobile) {
     return {
       showLoader: false,
       effect: 'none',

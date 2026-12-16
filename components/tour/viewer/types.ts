@@ -17,6 +17,11 @@ export interface NavigationPositionPreview {
   readonly pitch: number;
 }
 
+export interface TourSceneLoadState {
+  readonly sceneId: SceneId;
+  readonly status: 'loading' | 'error';
+}
+
 export interface ViewerCallbacks {
   locale: Locale;
   content: PublicContentSnapshot;
@@ -25,6 +30,7 @@ export interface ViewerCallbacks {
   onReady: (sceneId: SceneId) => void;
   onSceneChange: (sceneId: SceneId) => void;
   onError: () => void;
+  onSceneLoad?: (state: TourSceneLoadState | null) => void;
   onAutorotate: (enabled: boolean) => void;
   onViewYaw?: (yaw: number) => void;
   navigationPlacementHotspotId?: string;

@@ -1,13 +1,14 @@
 'use client';
 
 import dynamic from 'next/dynamic';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   getInfoHotspots,
   getNavigationHotspots,
   getScene,
   localize,
   activateTourStructure,
+  tourMap,
   tourScenes,
   type InfoHotspot,
   type InfoImage,
@@ -24,7 +25,8 @@ import {
   resolveTourScene
 } from '../src/content';
 import TourViewer, { type TourViewerHandle } from './TourViewer';
-import DevelopmentArrowPositioner, { type DevelopmentArrowOption } from './DevelopmentArrowPositioner';
+import type { TourSceneLoadState } from './tour/viewer/types';
+import type { DevelopmentArrowOption } from './DevelopmentArrowPositioner';
 import type { TourMapMode } from './TourMap';
 import { usePublicContent } from './usePublicContent';
 import { useTourStructure } from './useTourStructure';
@@ -35,6 +37,7 @@ import {
   type TourSupplementalMediaGroup
 } from '../src/tour-supplemental-media';
 import TourHeader from './tour/TourHeader';
+import TourMapPreview from './tour/TourMapPreview';
 import Icon from './tour/TourIcon';
 import TourIntro from './tour/TourIntro';
 import TourScenePanel from './tour/TourScenePanel';
@@ -53,7 +56,10 @@ import {
 
 type DialogName = 'info' | 'destinations' | 'academics' | 'activities' | 'about' | 'text-tour' | null;
 type CompactOverlay = CompactTourOverlay;
-const TourMap = dynamic(() => import('./TourMap'), { ssr: false });
+const TourMap = dynamic(() => import('./TourMap'), {
+  ssr: false,
+  loading: () => <div className="tour-map-loading" aria-hidden="true" />
+});
 const TourChat = dynamic(() => import('./TourChat'), { ssr: false });
 const ActivitiesDialog = dynamic(() => import('./ActivitiesDialog'), { ssr: false });
 const FacultyProgramsDialog = dynamic(() => import('./FacultyProgramsDialog'), { ssr: false });
@@ -63,6 +69,7 @@ const TourImageDialog = dynamic(() => import('./tour/TourContentDialogs').then((
 const TourAboutDialog = dynamic(() => import('./tour/TourContentDialogs').then((module) => module.TourAboutDialog), { ssr: false });
 const TourTextDialog = dynamic(() => import('./tour/TourContentDialogs').then((module) => module.TourTextDialog), { ssr: false });
 const TourDestinationDialog = dynamic(() => import('./tour/TourDestinationDialog'), { ssr: false });
+const DevelopmentArrowPositioner = dynamic(() => import('./DevelopmentArrowPositioner'), { ssr: false });
 
 interface ImageViewerState {
   readonly images: readonly InfoImage[];
@@ -89,10 +96,10 @@ export default function TourApp({ initialTourStructure, initialSceneId, lockTour
   const developmentArrowTool = process.env.NODE_ENV === 'development'
     && tourStructure.source === 'fallback' && !lockTourStructure;
   const activeTourStructure = tourStructure.data;
-  activateTourStructure(
-    toRuntimeTourScenes(activeTourStructure),
-    activeTourStructure.map
-  );
+  const runtimeScenes = useMemo(() => toRuntimeTourScenes(activeTourStructure), [activeTourStructure]);
+  if (tourScenes !== runtimeScenes || tourMap !== activeTourStructure.map) {
+    activateTourStructure(runtimeScenes, activeTourStructure.map);
+  }
   const compactTourUi = useCompactTourUi();
   const overlayController = useTourOverlayController(compactTourUi);
   const locale = useTourStore((state) => state.locale);
@@ -115,6 +122,7 @@ export default function TourApp({ initialTourStructure, initialSceneId, lockTour
   const viewYawRef = useRef<number | undefined>(undefined);
   const [dialog, setDialog] = useState<DialogName>(null);
   const [focusFitmDestinations, setFocusFitmDestinations] = useState(false);
+  const [sceneLoad, setSceneLoad] = useState<TourSceneLoadState | null>(null);
   const [selectedInfoSelection, setSelectedInfoSelection] = useState<TourInfoSelection | null>(null);
   const [imageViewer, setImageViewer] = useState<ImageViewerState | null>(null);
   const [announcement, setAnnouncement] = useState('');
@@ -171,15 +179,15 @@ export default function TourApp({ initialTourStructure, initialSceneId, lockTour
   const developmentArrowToolOpen = developmentArrowTool && developmentArrow.open;
   const selectedDevelopmentArrowId = developmentArrow.selectedHotspotId;
   const developmentArrowPreview = developmentArrow.preview;
-  const cacheSceneForOffline = useOfflineTourCache();
-  const developmentArrowOptions: readonly DevelopmentArrowOption[] = sceneNavigationHotspots.map((hotspot) => ({
+  const cacheSceneForOffline = useOfflineTourCache(ready);
+  const developmentArrowOptions: readonly DevelopmentArrowOption[] = developmentArrowToolOpen ? sceneNavigationHotspots.map((hotspot) => ({
     id: hotspot.id,
     target: hotspot.target,
     targetLabel: localize(resolveTourScene(getScene(hotspot.target), content).title, locale),
     yaw: hotspot.yaw,
     pitch: hotspot.pitch,
     direction: hotspot.direction
-  }));
+  })) : [];
   const sceneInfoHotspots = getInfoHotspots(scene).map((hotspot) => resolveInfoHotspot(hotspot, content));
   const sceneSupplementalMediaGroups = getTourSupplementalMediaGroups(scene.id);
   const sceneFaculty = content.faculties.find((faculty) => faculty.sceneId === scene.id);
@@ -255,7 +263,7 @@ export default function TourApp({ initialTourStructure, initialSceneId, lockTour
     if (lockTourStructure) return;
     const key = 'fitm-tour-visit-counted';
     if (window.sessionStorage.getItem(key)) return;
-    void fetch('/api/visits', { method: 'POST', keepalive: true })
+    void fetch('/api/visits', { method: 'POST', keepalive: true, priority: 'low' })
       .then((response) => {
         if (response.ok) window.sessionStorage.setItem(key, '1');
       })
@@ -454,6 +462,8 @@ export default function TourApp({ initialTourStructure, initialSceneId, lockTour
             }}
             onSceneChange={handleSceneChange}
             onError={() => setError(message(locale, 'loadErrorDescription'))}
+            onSceneLoad={setSceneLoad}
+            prefetchEnabled={!introOpen && !dialog && !chatOpen && !mapExpanded && !supplementalMediaSelection && compactOverlay !== 'map'}
             onAutorotate={setAutorotate}
             onViewYaw={(yaw) => { viewYawRef.current = yaw; }}
             navigationPlacementHotspotId={developmentArrowToolOpen ? selectedDevelopmentArrowId : undefined}
@@ -472,7 +482,7 @@ export default function TourApp({ initialTourStructure, initialSceneId, lockTour
             inert={compactMapHidden ? true : undefined}
           >
             <h2 id="persistent-map-title" className="tour-map-title">{message(locale, 'mapTitle')}</h2>
-            {ready ? (
+            {ready && mapMode !== 'preview' ? (
               <TourMap
                 locale={locale}
                 currentSceneId={activeSceneId}
@@ -482,6 +492,8 @@ export default function TourApp({ initialTourStructure, initialSceneId, lockTour
                 onExpandedChange={setMapExpanded}
                 guidedRouteSceneIds={guidedTour?.sceneIds ?? []}
               />
+            ) : ready && !introOpen && !compactMapHidden ? (
+              <TourMapPreview scene={scene} guidedRoute={guidedTour?.sceneIds} />
             ) : <div className="tour-map-loading" aria-hidden="true" />}
             {mapMode === 'preview' && !compactMapHidden ? (
               <button
@@ -553,10 +565,22 @@ export default function TourApp({ initialTourStructure, initialSceneId, lockTour
             />
           ) : null}
 
-          <div className="scene-loader" role="status" hidden={ready}>
+          <div className="scene-loader" role="status" hidden={ready || introOpen}>
             <span className="spinner" aria-hidden="true" />
             <span>{message(locale, 'loadingScene')}</span>
           </div>
+          {sceneLoad && !introOpen ? (
+            <div className="scene-loader scene-loader--navigation" data-scene-load={sceneLoad.status}>
+              <span role="status">
+                {message(locale, sceneLoad.status === 'loading' ? 'loadingScene' : 'loadErrorTitle')}
+              </span>
+              {sceneLoad.status === 'error' ? (
+                <button type="button" className="compact-action" onClick={() => void navigate(sceneLoad.sceneId)}>
+                  {message(locale, 'retry')}
+                </button>
+              ) : null}
+            </div>
+          ) : null}
 
           {!chatMounted && !compactTourUi ? (
             <div className="tour-chat">
@@ -640,13 +664,13 @@ export default function TourApp({ initialTourStructure, initialSceneId, lockTour
 
       </main>
 
-      <TourInfoDialog
-        open={dialog === 'info'}
+      {dialog === 'info' ? <TourInfoDialog
+        open
         locale={locale}
         hotspot={resolvedSelectedInfo}
         onClose={closeDialog}
         onOpenImage={openImage}
-      />
+      /> : null}
 
       {dialog === 'academics' ? (
         <FacultyProgramsDialog
@@ -693,14 +717,14 @@ export default function TourApp({ initialTourStructure, initialSceneId, lockTour
         />
       ) : null}
 
-      <TourImageDialog
+      {imageViewer ? <TourImageDialog
         locale={locale}
-        images={imageViewer?.images}
-        index={imageViewer?.index ?? 0}
+        images={imageViewer.images}
+        index={imageViewer.index}
         onClose={() => setImageViewer(null)}
         onMove={moveImage}
-      />
-      <TourAboutDialog open={dialog === 'about'} locale={locale} onClose={closeDialog} />
+      /> : null}
+      {dialog === 'about' ? <TourAboutDialog open locale={locale} onClose={closeDialog} /> : null}
       {dialog === 'destinations' ? (
         <TourDestinationDialog
           open={!supplementalMediaSelection?.returnToDestinations}
@@ -713,13 +737,13 @@ export default function TourApp({ initialTourStructure, initialSceneId, lockTour
           onPreviewClassrooms={() => openSupplementalMedia(fitmClassrooms, true)}
         />
       ) : null}
-      <TourTextDialog
-        open={dialog === 'text-tour'}
+      {dialog === 'text-tour' ? <TourTextDialog
+        open
         locale={locale}
         content={content}
         onClose={closeDialog}
         onNavigate={(sceneId) => void navigate(sceneId)}
-      />
+      /> : null}
     </div>
   );
 }

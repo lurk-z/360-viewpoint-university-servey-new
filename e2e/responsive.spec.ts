@@ -391,7 +391,7 @@ test('AI route card starts a guided tour and highlights the real scene path', as
   const guide = page.locator('.guided-tour');
   await expect(guide).toBeVisible();
   await expect(guide).toContainText('University Cafeteria');
-  await expect(page.locator('.leaflet-overlay-pane path[stroke="#f97316"]')).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator('.leaflet-overlay-pane path[stroke="#f97316"], .mobile-map-preview polyline[stroke="#f97316"]')).toBeVisible({ timeout: 15_000 });
   await guide.getByRole('button', { name: 'Next scene' }).click();
   await expect(guide.locator('small')).toContainText(/^2 \/ /, { timeout: 60_000 });
   await guide.getByRole('button', { name: 'Cancel guided tour' }).click();
@@ -499,17 +499,14 @@ test('map follows the virtual visitor, fills its panel, and expands without a wh
 
   const mapPanel = page.locator('.persistent-tour-map');
   await expect(mapPanel).toBeVisible();
-  await expect(page.locator('.tour-map-user__dot')).toBeVisible({ timeout: 15_000 });
-  await expect(page.locator('.tour-map-user__direction')).toHaveCount(0);
-  await expect(page.locator('.tour-map-landmark-marker')).toHaveCount(getMapLandmarkScenes().length);
-  await expect(page.locator('.tour-map-marker')).toHaveCount(0);
-  expect(await page.locator('.leaflet-overlay-pane path').count()).toBeGreaterThan(0);
   expect(await mapPanel.evaluate((element) => getComputedStyle(element).borderTopWidth)).toBe('0px');
   const mapBox = await mapPanel.boundingBox();
   const viewport = page.viewportSize();
   const compactUi = (viewport?.width ?? 0) <= 1024;
   if (compactUi) {
     await expect(mapPanel).toHaveClass(/is-preview/);
+    await expect(mapPanel.locator('.mobile-map-preview__marker')).toBeVisible();
+    await expect(mapPanel.locator('.leaflet-container')).toHaveCount(0);
     expect(mapBox?.width ?? 0).toBeLessThanOrEqual((viewport?.width ?? 0) <= 600 ? 160 : 200);
     await page.locator('.map-preview-trigger').click();
     await expect(mapPanel).toHaveClass(/is-panel/);
@@ -518,6 +515,11 @@ test('map follows the virtual visitor, fills its panel, and expands without a wh
   } else {
     expect(mapBox?.width ?? 0).toBeGreaterThanOrEqual(360);
   }
+  await expect(page.locator('.tour-map-user__dot')).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator('.tour-map-user__direction')).toHaveCount(0);
+  await expect(page.locator('.tour-map-landmark-marker')).toHaveCount(getMapLandmarkScenes().length);
+  await expect(page.locator('.tour-map-marker')).toHaveCount(0);
+  expect(await page.locator('.leaflet-overlay-pane path').count()).toBeGreaterThan(0);
 
   await page.getByRole('button', { name: /ตัวเลือกแผนที่เพิ่มเติม|More map options/ }).click();
   await page.getByRole('button', { name: /ขยายแผนที่|Expand map/ }).click();

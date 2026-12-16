@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { subscribeContentUpdates } from '../src/content-updates';
 import {
   getTourStructureDataSignature,
@@ -26,14 +26,16 @@ function snapshotKey(snapshot: TourStructureSnapshot): string {
 
 export function useTourStructure(initial: TourStructureSnapshot, live = true): TourStructureSnapshot {
   const [snapshot, setSnapshot] = useState(initial);
+  const initialKey = useMemo(() => snapshotKey(initial), [initial]);
   const versionRef = useRef(snapshotVersionKey(initial));
-  const signatureRef = useRef(snapshotKey(initial));
+  const signatureRef = useRef(initialKey);
   const requestRef = useRef<Promise<void> | null>(null);
 
   const refresh = useCallback(() => {
     if (requestRef.current) return requestRef.current;
     const request = fetch('/api/tour-structure', {
       cache: 'no-store',
+      priority: 'low',
       headers: { 'Cache-Control': 'no-cache' }
     })
       .then(async (response) => {
@@ -53,12 +55,11 @@ export function useTourStructure(initial: TourStructureSnapshot, live = true): T
   }, []);
 
   useEffect(() => {
-    const nextKey = snapshotKey(initial);
-    if (nextKey === signatureRef.current) return;
+    if (initialKey === signatureRef.current) return;
     versionRef.current = snapshotVersionKey(initial);
-    signatureRef.current = nextKey;
+    signatureRef.current = initialKey;
     setSnapshot(initial);
-  }, [initial]);
+  }, [initial, initialKey]);
 
   useEffect(() => live ? subscribeContentUpdates((message) => {
     if (message.scope === 'public' && message.kind === 'tour') void refresh();
@@ -70,6 +71,7 @@ export function useTourStructure(initial: TourStructureSnapshot, live = true): T
       void fetch('/api/tour-structure', {
         method: 'HEAD',
         cache: 'no-store',
+        priority: 'low',
         headers: { 'Cache-Control': 'no-cache' }
       })
         .then((response) => {

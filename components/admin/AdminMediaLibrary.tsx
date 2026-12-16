@@ -43,7 +43,7 @@ export default function AdminMediaLibrary({ items, canDelete }: {
     <div className="admin-media-grid">
       {filtered.map((item) => (
         <article key={item.path}>
-          <img src={item.publicUrl} alt={item.path} loading="lazy" />
+          <img src={item.publicUrl} alt={item.path} loading="lazy" decoding="async" />
           <strong>{item.path}</strong>
           <input aria-label={`URL ${item.path}`} value={item.publicUrl} readOnly onFocus={(event) => event.currentTarget.select()} />
           <div className={`admin-media-usage${item.usage.length ? ' is-used' : ''}`}>
