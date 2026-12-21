@@ -5,6 +5,7 @@ import { restoreTourRevisionAction } from '../../app/admin/actions/tour';
 import type { AdminActionState } from '../../src/server/admin-action-shared';
 import type { AdminTourRevision } from '../../src/server/tour-structure-repository';
 import type { TourStructureData, TourStructureIssue } from '../../src/tour-structure';
+import AdminTourRevisionChanges from './AdminTourRevisionChanges';
 import { useAdminActionRefresh } from './useAdminActionRefresh';
 
 const initialState: AdminActionState = { status: 'idle', message: '' };
@@ -86,7 +87,28 @@ export function AdminTourRevisions({ revisions, role, draftVersion, disabled }: 
   readonly draftVersion: number;
   readonly disabled: boolean;
 }) {
+  const actions: Readonly<Record<string, string>> = {
+    create: 'สร้างโครงสร้างเริ่มต้น',
+    save: 'บันทึกฉบับร่าง',
+    publish: 'เผยแพร่',
+    restore: 'กู้คืนเป็นฉบับร่าง'
+  };
   return (
-    <details className="admin-tour-revisions"><summary>ประวัติโครงสร้างทัวร์</summary><div>{revisions.map((revision) => <article key={revision.id}><div><strong>v{revision.version} · {revision.action}</strong><time>{new Date(revision.createdAt).toLocaleString('th-TH')}</time></div>{role === 'admin' ? <RestoreTourRevision revision={revision} draftVersion={draftVersion} disabled={disabled} /> : null}</article>)}</div></details>
+    <details className="admin-tour-revisions">
+      <summary>ประวัติโครงสร้างทัวร์</summary>
+      <div>
+        {revisions.length === 0 && <p>ยังไม่มีประวัติโครงสร้างทัวร์</p>}
+        {revisions.map((revision) => (
+          <article key={revision.id}>
+            <div>
+              <strong>v{revision.version} · {actions[revision.action] ?? revision.action}</strong>
+              <time dateTime={revision.createdAt}>{new Date(revision.createdAt).toLocaleString('th-TH', { timeZone: 'Asia/Bangkok' })}</time>
+            </div>
+            {role === 'admin' ? <RestoreTourRevision revision={revision} draftVersion={draftVersion} disabled={disabled} /> : null}
+            <AdminTourRevisionChanges revisionId={revision.id} />
+          </article>
+        ))}
+      </div>
+    </details>
   );
 }

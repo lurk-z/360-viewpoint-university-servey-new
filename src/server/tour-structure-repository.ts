@@ -1,6 +1,7 @@
 import { unstable_cache } from 'next/cache';
 import { createAdminSupabaseClient } from '../../lib/supabase/admin';
 import { isSupabaseConfigured } from '../../lib/supabase/env';
+import { compareTourStructures, paginateTourChanges, type TourRevisionComparison } from '../tour-revision-diff';
 import {
   createBootstrapTourStructureData,
   createFallbackTourStructureSnapshot,
@@ -118,6 +119,8 @@ export async function listTourRevisions(): Promise<readonly AdminTourRevision[]>
       .select('id,action,version,created_at')
       .eq('project_id', TOUR_PROJECT_ID)
       .order('created_at', { ascending: false })
+      .order('version', { ascending: false })
+      .order('id', { ascending: false })
       .limit(40);
     if (error) return [];
     return (data ?? []).map((row) => ({
@@ -129,6 +132,53 @@ export async function listTourRevisions(): Promise<readonly AdminTourRevision[]>
   } catch {
     return [];
   }
+}
+
+/** Read only the requested snapshot and its matching draft/published baseline. */
+export async function getTourRevisionComparison(id: string, offset: number): Promise<TourRevisionComparison | null> {
+  const admin = createAdminSupabaseClient();
+  const { data: revision, error } = await admin.from('tour_revisions')
+    .select('id,action,version,created_at,snapshot')
+    .eq('project_id', TOUR_PROJECT_ID)
+    .eq('id', id)
+    .maybeSingle();
+  if (error) throw error;
+  if (!revision) return null;
+
+  const current = tourStructureDataSchema.safeParse(revision.snapshot);
+  if (!current.success) return { status: 'unavailable' };
+  if (revision.action === 'create') return { status: 'initial' };
+  const published = revision.action === 'publish';
+  const version = Number(revision.version);
+  const timestamp = String(revision.created_at);
+  const candidates = admin.from('tour_revisions')
+    .select('version,snapshot')
+    .eq('project_id', TOUR_PROJECT_ID);
+  if (published) {
+    // Publishing can skip draft numbers or publish the same number again.
+    candidates.in('action', ['create', 'publish']).or([
+      `created_at.lt.${timestamp}`,
+      `and(created_at.eq.${timestamp},version.lt.${version})`,
+      `and(created_at.eq.${timestamp},version.eq.${version},id.lt.${id})`,
+      `and(created_at.eq.${timestamp},version.eq.${version},action.eq.create)`
+    ].join(',')).order('created_at', { ascending: false }).order('version', { ascending: false });
+  } else {
+    candidates.in('action', ['create', 'save', 'restore'])
+      .lt('version', version)
+      .lte('created_at', timestamp)
+      .order('version', { ascending: false }).order('created_at', { ascending: false });
+  }
+  const { data: base, error: baseError } = await candidates.order('id', { ascending: false }).limit(1).maybeSingle();
+  if (baseError) throw baseError;
+  if (!base) return { status: 'no-baseline' };
+  const previous = tourStructureDataSchema.safeParse(base.snapshot);
+  if (!previous.success) return { status: 'unavailable' };
+  const baseVersion = Number(base.version);
+  return {
+    status: 'compared', baseVersion, scope: published ? 'published' : 'draft',
+    draftGap: !published && version - baseVersion > 1,
+    ...paginateTourChanges(compareTourStructures(previous.data, current.data), offset)
+  };
 }
 
 export async function listTourAssets(): Promise<readonly AdminTourAsset[]> {
