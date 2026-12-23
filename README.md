@@ -150,8 +150,11 @@ Migration ต้องรันตามลำดับใน Supabase SQL Edito
 4. `202608290001_admin_workflow_and_tour_structure.sql`
 5. `202612010001_service_role_data_api_grants.sql`
 6. `202612230001_admin_access_requests.sql`
+7. [`202612240001_content_media_names.sql`](supabase/migrations/202612240001_content_media_names.sql) — เก็บชื่อไฟล์เดิมและชื่อแสดงผลของรูปใน Media โดยไม่เปลี่ยน URL เดิม
 
 หลัง Migration ลำดับที่ 4 ให้เปิด `/admin/system` แล้วกด “นำโครงสร้างเริ่มต้นเข้า Visual Tour Editor” หนึ่งครั้ง ระบบเป็น idempotent และไม่เขียนทับโครงการที่มีอยู่แล้ว
+
+ก่อนเปิดใช้การบันทึกชื่อรูป ให้ทดสอบ Migration ลำดับที่ 7 บน Local หรือ Supabase Staging แยกก่อน หากข้อความในหน้า Media แจ้งว่ายังอ่านชื่อที่บันทึกไว้ไม่ได้ ให้ตรวจว่า Migration นี้อยู่ในโปรเจกต์ Supabase ที่เว็บกำลังเชื่อมต่อ รูปเดิมและ URL ยังใช้ได้แม้ระบบยังอ่านชื่อที่บันทึกไว้ไม่ได้
 
 มีสิทธิ์จัดการระบบระดับเดียวคือ **Admin** การยืนยันอีเมลไม่ให้สิทธิ์จนกว่า Admin อนุมัติในเมนู **ผู้ใช้งาน** Migration ใหม่คง Admin เดิมไว้และถอดเฉพาะสิทธิ์ Editor โดยไม่ลบบัญชี Supabase เจ้าของบัญชีเดิมต้องเข้าสู่ระบบแล้วส่งคำขอเอง
 

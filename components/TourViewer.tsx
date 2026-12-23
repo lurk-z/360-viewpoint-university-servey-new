@@ -319,20 +319,14 @@ const TourViewer = forwardRef<TourViewerHandle, TourViewerProps>(function TourVi
             };
           },
           arrowStyle: {
-            element: (link) => createNavigationArrowElement(link, callbacksRef.current, mobileMode ? () => {
+            element: (link) => createNavigationArrowElement(link, callbacksRef.current, () => {
               // Tap directly: the viewer's double-click window can swallow a fast second tap.
               void virtualTourRef.current?.setCurrentNode(link.nodeId, undefined, link);
-            } : undefined),
+            }, mobileMode),
             className: 'tour-arrow-marker',
             size: { width: 80, height: 60 }
           },
-          getLinkTooltip: (_content, link) => {
-            const target = resolveTourScene(getScene(link.nodeId as SceneId), callbacksRef.current.content);
-            const targetTitle = localize(target.title, callbacksRef.current.locale);
-            return link.data?.direction === 'down'
-              ? goDownToScene(callbacksRef.current.locale, targetTitle)
-              : goToScene(callbacksRef.current.locale, targetTitle);
-          }
+          showLinkTooltip: false
         })
       ]
     });
@@ -563,14 +557,13 @@ const TourViewer = forwardRef<TourViewerHandle, TourViewerProps>(function TourVi
       if (!targetId) return;
       const target = resolveTourScene(getScene(targetId), content);
       const targetTitle = localize(target.title, locale);
+      button.dataset.destinationLabel = targetTitle;
       button.setAttribute(
         'aria-label',
         button.classList.contains('is-stairs-down')
           ? goDownToScene(locale, targetTitle)
           : goToScene(locale, targetTitle)
       );
-      const label = button.querySelector<HTMLElement>('.tour-arrow__label');
-      if (label) label.textContent = targetTitle;
     });
     refreshMarkersRef.current?.();
   }, [locale, content]);

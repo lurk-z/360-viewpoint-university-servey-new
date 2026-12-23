@@ -10,16 +10,22 @@ const viewerSource = [
 const styles = readFileSync(resolve(process.cwd(), 'src/styles.css'), 'utf8');
 
 describe('ground navigation arrows', () => {
-  it('uses the white SVG chevron and an accessible 80 by 60 pixel hit area', () => {
+  it('uses an SVG chevron without a permanent visual label and preserves the accessible 80 by 60 pixel hit area', () => {
     expect(viewerSource).toContain("svg.setAttribute('viewBox', '0 0 72 42')");
     expect(viewerSource).toContain("path.setAttribute('class', 'tour-arrow__chevron')");
     expect(viewerSource).toContain("'M6 27 36 7 66 27 58 37 36 22 14 37Z'");
     expect(viewerSource).toContain("size: { width: 80, height: 60 }");
     expect(viewerSource).not.toContain('M12 20V5m0 0-6 6m6-6 6 6');
     expect(viewerSource).toContain('goToScene(callbacks.locale, targetTitle)');
-    expect(viewerSource).toContain("label.className = 'tour-arrow__label'");
-    expect(viewerSource).toContain('label.textContent = targetTitle');
-    expect(viewerSource).toContain('getLinkTooltip:');
+    expect(viewerSource).not.toContain('tour-arrow__label');
+    expect(viewerSource).toContain('showLinkTooltip: false');
+    expect(viewerSource).toContain('if (event.detail === 0) onActivate()');
+  });
+
+  it('shows localized destination text while the mouse is over the arrow, not on touch', () => {
+    expect(viewerSource).toContain('button.dataset.destinationLabel = targetTitle');
+    expect(viewerSource).toContain("event.pointerType === 'mouse'");
+    expect(styles).toMatch(/\.tour-arrow\.is-destination-hovered:hover::after\s*\{[^}]*content: attr\(data-destination-label\)/);
   });
 
   it('renders downstairs routes with a distinct SVG and accessible label', () => {
@@ -36,10 +42,10 @@ describe('ground navigation arrows', () => {
     expect(buttonRule).toContain('border: 0');
     expect(buttonRule).toContain('background: transparent');
     expect(buttonRule).not.toContain('var(--orange-');
-    expect(chevronRule).toContain('fill: currentcolor');
+    expect(chevronRule).toContain('fill: rgb(255 255 255 / 84%)');
     expect(styles).toContain('transform: perspective(110px) rotateX(22deg) translateY(3px)');
     expect(styles).toContain('.tour-arrow:focus-visible');
-    expect(styles).toContain('.tour-arrow__label');
+    expect(styles).not.toContain('.tour-arrow__label');
     expect(styles).toMatch(/\.psv-tooltip,\s*\.psv-tooltip \*\s*\{\s*pointer-events: none;/);
     expect(styles).toContain('@media (max-width: 700px)');
     expect(styles).toContain('width: 52px');

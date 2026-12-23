@@ -29,15 +29,23 @@ test('Phuang Saed doorway enters and returns through the panorama arrows', async
   }
   const entry = page.locator('.tour-arrow[data-target="puangSaedRoom"]');
   await expect(entry).toBeVisible({ timeout: 15_000 });
+  const destinationTooltip = () => entry.evaluate((arrow) => getComputedStyle(arrow, '::after').content);
+  await expect.poll(destinationTooltip).toBe('none');
   await page.screenshot({ path: testInfo.outputPath('phuang-saed-doorway.png') });
   if (testInfo.project.use.hasTouch) await entry.tap();
-  else await entry.click();
+  else {
+    await entry.hover();
+    await expect.poll(destinationTooltip).toContain('ห้องพวงแสด');
+    await page.mouse.move(5, 5);
+    await expect.poll(destinationTooltip).toBe('none');
+    await entry.click();
+  }
   await expect(page.locator('#scene-title')).toHaveText(/ห้องพวงแสด|Phuang Saed Room/);
   const back = page.locator('.tour-arrow[data-target="fitmInterior1"]');
   await expect(back).toBeVisible({ timeout: 15_000 });
   await page.screenshot({ path: testInfo.outputPath('phuang-saed-room.png') });
   if (testInfo.project.use.hasTouch) await back.tap();
-  else await back.click();
+  else await back.press('Enter');
   await expect(entry).toBeVisible({ timeout: 15_000 });
   expect(errors).toEqual([]);
 });

@@ -8,7 +8,8 @@ import type { ViewerCallbacks } from './types';
 export function createNavigationArrowElement(
   link: VirtualTourLink,
   callbacks: ViewerCallbacks,
-  onActivate?: () => void
+  onActivate: () => void,
+  activateTouchDirectly: boolean
 ): HTMLElement {
   const target = resolveTourScene(getScene(link.nodeId as SceneId), callbacks.content);
   const targetTitle = localize(target.title, callbacks.locale);
@@ -17,6 +18,13 @@ export function createNavigationArrowElement(
   button.type = 'button';
   button.className = `tour-arrow${direction === 'down' ? ' is-stairs-down' : ''}`;
   button.dataset.target = target.id;
+  button.dataset.destinationLabel = targetTitle;
+  button.addEventListener('pointerenter', (event) => {
+    button.classList.toggle('is-destination-hovered', event.pointerType === 'mouse');
+  });
+  const clearDestinationHover = (): void => { button.classList.remove('is-destination-hovered'); };
+  button.addEventListener('pointerleave', clearDestinationHover);
+  button.addEventListener('pointercancel', clearDestinationHover);
   if (typeof link.data?.hotspotId === 'string') {
     button.dataset.hotspotId = link.data.hotspotId;
     button.classList.toggle('is-dev-selected', callbacks.navigationPlacementHotspotId === link.data.hotspotId);
@@ -27,12 +35,14 @@ export function createNavigationArrowElement(
       ? goDownToScene(callbacks.locale, targetTitle)
       : goToScene(callbacks.locale, targetTitle)
   );
-  if (onActivate) handleTapAndClick(button, onActivate);
-
-  const label = document.createElement('span');
-  label.className = 'tour-arrow__label';
-  label.textContent = targetTitle;
-  label.setAttribute('aria-hidden', 'true');
+  if (activateTouchDirectly) {
+    handleTapAndClick(button, onActivate);
+  } else {
+    // The 360 viewer handles pointer clicks, but a native keyboard click has no pointer event.
+    button.addEventListener('click', (event) => {
+      if (event.detail === 0) onActivate();
+    });
+  }
 
   const icon = document.createElement('span');
   icon.className = 'tour-arrow__icon';
@@ -50,7 +60,7 @@ export function createNavigationArrowElement(
   );
   svg.append(path);
   icon.append(svg);
-  button.append(label, icon);
+  button.append(icon);
   return button;
 }
 

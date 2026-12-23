@@ -1,10 +1,9 @@
 import AdminContentEditor from './AdminContentEditor';
 import AdminProgramTagDrafting from './AdminProgramTagDrafting';
-import type { AdminMediaOption } from './AdminImageGalleryFields';
-import { createServerSupabaseClient } from '../../lib/supabase/server';
 import { hotspotDataSchema, programDataSchema, type ContentKind } from '../../src/content';
 import { listAdminContent } from '../../src/server/admin-repository';
 import { requireAdmin } from '../../src/server/auth';
+import { loadContentMediaLibrary } from '../../src/server/content-media-library';
 import { getAdminTourProject } from '../../src/server/tour-structure-repository';
 import { isTourPlaceLink } from '../../src/tour-places';
 import { hasMissingProgramRecommendationData } from '../../src/program-recommendation-data';
@@ -41,19 +40,6 @@ interface AdminSectionPageProps {
   readonly requestedQuery?: string;
 }
 
-async function listMediaOptions(): Promise<AdminMediaOption[]> {
-  const supabase = await createServerSupabaseClient();
-  const { data, error } = await supabase.storage.from('content-media').list('', {
-    limit: 200,
-    sortBy: { column: 'created_at', order: 'desc' }
-  });
-  if (error) return [];
-  return (data ?? []).filter((item) => item.id).map((item) => ({
-    name: item.name,
-    url: supabase.storage.from('content-media').getPublicUrl(item.name).data.publicUrl
-  }));
-}
-
 export default async function AdminSectionPage({
   section,
   requestedFacultyId,
@@ -70,7 +56,7 @@ export default async function AdminSectionPage({
     config.kind === 'faculties'
       ? listAdminContent('programs')
       : Promise.resolve([]),
-    listMediaOptions(),
+    loadContentMediaLibrary().then(({ items }) => items),
     config.kind === 'hotspot_contents' ? getAdminTourProject() : Promise.resolve(null)
   ]);
   const facultyRows = config.kind === 'faculties' ? allRows : relatedFacultyRows;

@@ -874,33 +874,30 @@ svg {
   -webkit-tap-highlight-color: transparent;
 }
 
-.tour-arrow__label {
-  position: absolute;
-  bottom: calc(100% - 3px);
-  left: 50%;
-  width: max-content;
-  max-width: 210px;
-  padding: 6px 11px;
-  overflow: hidden;
-  border: 1px solid rgb(255 255 255 / 48%);
-  border-radius: 7px;
-  background: rgb(3 105 161 / 88%);
-  box-shadow: 0 4px 13px rgb(2 32 51 / 42%);
-  color: var(--white);
-  font-size: 0.82rem;
-  font-weight: 800;
-  line-height: 1.25;
-  pointer-events: none;
-  text-align: center;
-  text-overflow: ellipsis;
-  text-shadow: 0 1px 2px rgb(2 20 34 / 70%);
-  transform: translateX(-50%);
-  white-space: nowrap;
-}
-
 .tour-arrow:focus-visible {
   outline: 3px solid var(--focus);
   outline-offset: 2px;
+}
+
+.tour-arrow.is-destination-hovered:hover::after {
+  position: absolute;
+  z-index: 1;
+  inset-block-end: 100%;
+  inset-inline-start: 50%;
+  width: max-content;
+  max-width: min(200px, 60vw);
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: rgb(8 47 73 / 88%);
+  color: var(--white);
+  content: attr(data-destination-label);
+  font-size: 0.76rem;
+  font-weight: 700;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+  text-align: center;
+  transform: translateX(-50%);
 }
 
 .tour-arrow__icon {
@@ -908,7 +905,7 @@ svg {
   width: 72px;
   height: 42px;
   place-items: center;
-  filter: drop-shadow(0 3px 1px rgb(2 20 34 / 70%)) drop-shadow(0 8px 8px rgb(2 20 34 / 55%));
+  filter: drop-shadow(0 2px 3px rgb(2 20 34 / 40%));
   transform: perspective(110px) rotateX(22deg) translateY(3px);
   transform-origin: center bottom;
   transition: filter 160ms ease, transform 160ms ease;
@@ -922,21 +919,14 @@ svg {
 }
 
 .tour-arrow__chevron {
-  fill: currentcolor;
-  stroke: rgb(148 163 184 / 85%);
+  fill: rgb(255 255 255 / 84%);
+  stroke: rgb(15 23 42 / 62%);
   stroke-linejoin: round;
   stroke-width: 1.5;
 }
 
 .tour-arrow.is-stairs-down .tour-arrow__icon {
-  filter: drop-shadow(0 3px 1px rgb(2 20 34 / 78%)) drop-shadow(0 8px 9px rgb(2 20 34 / 68%));
   transform: perspective(110px) rotateX(8deg) translateY(1px);
-}
-
-.tour-arrow.is-stairs-down .tour-arrow__chevron {
-  fill: #fff;
-  stroke: rgb(14 116 144 / 95%);
-  stroke-width: 2;
 }
 
 .tour-arrow.is-stairs-down:hover .tour-arrow__icon,
@@ -946,7 +936,7 @@ svg {
 
 .tour-arrow:hover .tour-arrow__icon,
 .tour-arrow:focus-visible .tour-arrow__icon {
-  filter: drop-shadow(0 3px 1px rgb(2 20 34 / 75%)) drop-shadow(0 10px 10px rgb(2 20 34 / 62%));
+  filter: drop-shadow(0 2px 3px rgb(2 20 34 / 50%));
   transform: perspective(110px) rotateX(16deg) translateY(-2px) scale(1.08);
 }
 
@@ -1076,7 +1066,7 @@ svg {
   filter: none;
 }
 
-/* Arrow/Info tooltips are labels, not controls. Their animated arrow must not
+/* Info tooltips are labels, not controls. Their pointer must not
    steal mouseup from the panorama hotspot that received mousedown. */
 .psv-tooltip,
 .psv-tooltip * {
@@ -1097,12 +1087,6 @@ svg {
     width: 58px;
     height: 34px;
   }
-
-  .tour-arrow__label {
-    max-width: 170px;
-    padding: 5px 8px;
-    font-size: 0.72rem;
-  }
 }
 
 @media (max-width: 700px) {
@@ -1110,13 +1094,6 @@ svg {
   .tour-arrow__icon svg {
     width: 52px;
     height: 31px;
-  }
-
-  .tour-arrow__label {
-    bottom: calc(100% - 9px);
-    max-width: 148px;
-    padding: 4px 7px;
-    font-size: 0.66rem;
   }
 }
 

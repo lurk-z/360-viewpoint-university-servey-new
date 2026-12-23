@@ -320,6 +320,8 @@ test('executive office Info and downstairs arrow work from their exact FITM scen
   const downstairs = page.locator('.tour-arrow.is-stairs-down[data-target="fitmFloor2Point4"]').first();
   await expect(downstairs).toHaveCount(1, { timeout: 15_000 });
   await expect(downstairs).toHaveAttribute('aria-label', /ลงไปยัง|Go down to/);
+  await expect(downstairs).toHaveText('');
+  await expect(downstairs.locator('.tour-arrow__chevron')).toHaveCSS('fill', 'rgba(255, 255, 255, 0.84)');
 });
 
 test('contextual building media follows the current FITM floor and preserves dormitory plans', async ({ page }) => {
@@ -378,7 +380,7 @@ test('contextual building media follows the current FITM floor and preserves dor
   await expect(floorPlanDialog.locator('output')).toHaveText('125%');
 });
 
-test('navigation arrows show destination names and the destination menu opens a scene directly', async ({ page }) => {
+test('navigation arrows have no permanent labels and the destination menu opens a scene directly', async ({ page }) => {
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await page.getByRole('button', { name: 'En' }).click();
   const startButton = page.getByRole('button', { name: 'Start the tour' });
@@ -387,7 +389,13 @@ test('navigation arrows show destination names and the destination menu opens a 
 
   const arrow = page.locator('.tour-arrow').first();
   await expect(arrow).toBeVisible({ timeout: 15_000 });
-  await expect(arrow.locator('.tour-arrow__label')).not.toHaveText('');
+  await expect(arrow).toHaveText('');
+  await expect(arrow).toHaveAttribute('aria-label', /^Go to \S/);
+  await expect(arrow).toHaveAttribute('data-destination-label', (await arrow.getAttribute('aria-label'))!.replace(/^Go to /, ''));
+  await expect(arrow).toHaveCSS('width', '80px');
+  await expect(arrow).toHaveCSS('height', '60px');
+  await expect(arrow).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expect(arrow.locator('.tour-arrow__chevron')).toHaveCSS('fill', 'rgba(255, 255, 255, 0.84)');
   const viewportWidth = page.viewportSize()?.width ?? 1440;
   const expectedArrowWidth = viewportWidth <= 700 ? '52px' : viewportWidth <= 1024 ? '58px' : '72px';
   await expect(arrow.locator('.tour-arrow__icon')).toHaveCSS('width', expectedArrowWidth);
