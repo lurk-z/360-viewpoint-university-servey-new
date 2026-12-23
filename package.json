@@ -26,6 +26,7 @@
     "check": "npm run typecheck && npm run test && npm run check:workers && npm run check:legacy && npm run build"
   },
   "dependencies": {
+    "@fontsource-variable/noto-sans-thai": "5.3.1",
     "@google/genai": "2.16.0",
     "@photo-sphere-viewer/autorotate-plugin": "5.14.3",
     "@photo-sphere-viewer/core": "5.14.3",

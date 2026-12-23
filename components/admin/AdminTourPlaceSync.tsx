@@ -3,18 +3,15 @@
 import { useActionState } from 'react';
 import { syncTourPlacesAction } from '../../app/admin/actions/content';
 import type { AdminActionState } from '../../src/server/admin-action-shared';
-import type { AdminRole } from '../../src/content';
 import type { TourPlaceSyncStatus } from '../../src/tour-places';
 import { useAdminActionRefresh } from './useAdminActionRefresh';
 
 const initialState: AdminActionState = { status: 'idle', message: '' };
 
 export default function AdminTourPlaceSync({
-  status,
-  role
+  status
 }: {
   readonly status: TourPlaceSyncStatus;
-  readonly role: AdminRole;
 }) {
   const [state, action, pending] = useActionState(syncTourPlacesAction, initialState);
   useAdminActionRefresh(state, { scope: 'draft', kind: 'tour' });
@@ -29,13 +26,11 @@ export default function AdminTourPlaceSync({
           <h2>ซิงก์สถานที่จากโครงสร้างทัวร์</h2>
           <span>เพิ่มเฉพาะรายการใหม่และ Scene ID โดยไม่เขียนทับเนื้อหา รูป หรือสถานะเผยแพร่</span>
         </div>
-        {role === 'admin' ? (
           <form action={action}>
             <button className="admin-button" type="submit" disabled={pending || !needsSync || hasDuplicates}>
               {pending ? 'กำลังซิงก์…' : hasDuplicates ? 'กรุณาแก้ Hotspot ID ซ้ำ' : needsSync ? 'ซิงก์สถานที่ใหม่จากทัวร์' : 'ข้อมูลตรงกันแล้ว'}
             </button>
           </form>
-        ) : <small>เฉพาะ Admin เท่านั้นที่กดซิงก์ได้</small>}
       </header>
       <div className="admin-tour-sync__stats">
         <div><strong>{status.total}</strong><span>จุดในทัวร์</span></div>

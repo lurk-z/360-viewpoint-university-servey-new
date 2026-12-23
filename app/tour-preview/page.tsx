@@ -1,5 +1,5 @@
 import TourApp from '../../components/TourApp';
-import { requireStaff } from '../../src/server/auth';
+import { requireAdmin } from '../../src/server/auth';
 import { getAdminTourProject } from '../../src/server/tour-structure-repository';
 
 export const dynamic = 'force-dynamic';
@@ -7,7 +7,7 @@ export const dynamic = 'force-dynamic';
 export default async function TourDraftPreviewPage({ searchParams }: {
   readonly searchParams: Promise<{ scene?: string | string[] }>;
 }) {
-  await requireStaff();
+  await requireAdmin();
   const project = await getAdminTourProject();
   const query = await searchParams;
   const requestedSceneId = Array.isArray(query.scene) ? query.scene[0] : query.scene;

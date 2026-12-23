@@ -1,5 +1,6 @@
 'use client';
 
+import type { RefObject } from 'react';
 import { message } from '../../src/i18n';
 import type { Locale, SceneId } from '../../src/tour-data';
 import type { TourViewerHandle } from '../TourViewer';
@@ -15,10 +16,15 @@ interface TourControlsProps {
   readonly compactOverlay: CompactTourOverlay;
   readonly introOpen: boolean;
   readonly chatOpen: boolean;
+  readonly mapControlOpen: boolean;
+  readonly mapHidden: boolean;
+  readonly compactMapButtonRef: RefObject<HTMLButtonElement | null>;
+  readonly desktopMapButtonRef: RefObject<HTMLButtonElement | null>;
   readonly developmentArrowTool: boolean;
   readonly viewer: TourViewerHandle | null;
   readonly onSceneInfoVisibleChange: (visible: boolean) => void;
-  readonly onToggleCompactOverlay: (overlay: Exclude<CompactTourOverlay, null>) => void;
+  readonly onToggleCompactOverlay: (overlay: Exclude<CompactTourOverlay, 'map' | null>) => void;
+  readonly onToggleMap: () => void;
   readonly onOpenDevelopmentArrowTool: () => void;
 }
 
@@ -32,7 +38,7 @@ function ViewerButtons({
   developmentArrowTool,
   onSceneInfoVisibleChange,
   onOpenDevelopmentArrowTool
-}: Omit<TourControlsProps, 'compactOverlay' | 'introOpen' | 'chatOpen' | 'onToggleCompactOverlay'> & { readonly includeInfo: boolean }) {
+}: TourControlsProps & { readonly includeInfo: boolean }) {
   return <>
     <button type="button" aria-pressed={autorotate} aria-label={message(locale, 'rotate')} data-tooltip={message(locale, 'rotate')} onClick={() => viewer?.toggleAutorotate()}>
       <TourIcon><path d="M21 12a9 9 0 1 1-3-6.7M21 4v4h-4" /></TourIcon>
@@ -62,11 +68,20 @@ function ViewerButtons({
   </>;
 }
 
+function MapIcon() {
+  return <TourIcon><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3V6ZM9 3v15M15 6v15" /></TourIcon>;
+}
+
 export default function TourControls(props: TourControlsProps) {
-  const { locale, compactOverlay, introOpen, chatOpen, onToggleCompactOverlay } = props;
+  const { locale, compactOverlay, introOpen, chatOpen, mapControlOpen, mapHidden, onToggleCompactOverlay, onToggleMap } = props;
+  const mapLabel = message(locale, mapControlOpen ? 'closeMap' : 'openMapPanel');
+  const mapControlsId = mapHidden ? undefined : 'persistent-tour-map';
   return <>
     <div className="control-rail" role="toolbar" aria-label={message(locale, 'controlsLabel')}>
       <ViewerButtons {...props} includeInfo />
+      <button ref={props.desktopMapButtonRef} type="button" aria-expanded={mapControlOpen} aria-label={mapLabel} aria-controls={mapControlsId} data-tooltip={mapLabel} onClick={onToggleMap}>
+        <MapIcon />
+      </button>
     </div>
 
     <div id="compact-viewer-tools" className="compact-tool-popover" role="toolbar" aria-label={message(locale, 'controlsLabel')} hidden={compactOverlay !== 'tools'}>
@@ -77,8 +92,8 @@ export default function TourControls(props: TourControlsProps) {
       <button type="button" className={compactOverlay === 'info' ? 'is-active' : ''} aria-pressed={compactOverlay === 'info'} aria-controls="scene-panel" onClick={() => onToggleCompactOverlay('info')}>
         <TourIcon><path d="M4 5h16v14H4zM8 9h8M8 13h6" /></TourIcon><span>{message(locale, 'dockInfo')}</span>
       </button>
-      <button type="button" className={compactOverlay === 'map' ? 'is-active' : ''} aria-pressed={compactOverlay === 'map'} aria-controls="tour-map-canvas" onClick={() => onToggleCompactOverlay('map')}>
-        <TourIcon><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3V6ZM9 3v15M15 6v15" /></TourIcon><span>{message(locale, 'dockMap')}</span>
+      <button ref={props.compactMapButtonRef} type="button" className={mapControlOpen ? 'is-active' : ''} aria-expanded={mapControlOpen} aria-controls={mapControlsId} onClick={onToggleMap}>
+        <MapIcon /><span>{message(locale, 'dockMap')}</span>
       </button>
       <button type="button" className={compactOverlay === 'tools' ? 'is-active' : ''} aria-pressed={compactOverlay === 'tools'} aria-controls="compact-viewer-tools" onClick={() => onToggleCompactOverlay('tools')}>
         <TourIcon><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1" /><circle cx="12" cy="12" r="3" /></TourIcon><span>{message(locale, 'dockTools')}</span>

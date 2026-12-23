@@ -26,6 +26,7 @@ interface TourScenePanelProps {
   readonly content: PublicContentSnapshot;
   readonly infoHotspots: readonly InfoHotspot[];
   readonly supplementalMediaGroups: readonly TourSupplementalMediaGroup[];
+  readonly fitmFirstFloorRoomIds: readonly SceneId[];
   readonly faculty?: FacultyContent;
   readonly onToggleCompactInfo: () => void;
   readonly onClose: () => void;
@@ -47,6 +48,7 @@ export default function TourScenePanel({
   content,
   infoHotspots,
   supplementalMediaGroups,
+  fitmFirstFloorRoomIds,
   faculty,
   onToggleCompactInfo,
   onClose,
@@ -114,6 +116,18 @@ export default function TourScenePanel({
             ))}
           </div>
         </div>
+        {fitmFirstFloorRoomIds.length > 0 && (
+          <section aria-labelledby="fitm-first-floor-rooms-title">
+            <h2 id="fitm-first-floor-rooms-title">{message(locale, 'fitmFirstFloorRooms')}</h2>
+            <div className="compact-actions">
+              {fitmFirstFloorRoomIds.map((roomId) => (
+                <button className="compact-action" type="button" key={roomId} onClick={() => onNavigate(roomId)}>
+                  {localize(resolveTourScene(getScene(roomId), content).title, locale)}
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
         {supplementalMediaGroups.length ? (
           <div>
             <h2>{locale === 'th' ? 'สื่อภายในอาคาร' : 'Building media'}</h2>

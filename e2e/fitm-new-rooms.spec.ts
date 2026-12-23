@@ -1,7 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
 import { isStoredTourPanoramaUrl, tourAssetFileName } from '../src/tour-panorama-storage';
+import { setupTourAssetFixtures } from './fixtures/panorama';
 
 async function startTour(page: Page, sceneId: string) {
+  await setupTourAssetFixtures(page);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto(`/?scene=${sceneId}`, { waitUntil: 'domcontentloaded' });
   const start = page.locator('.intro .primary-button');

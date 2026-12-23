@@ -7,6 +7,7 @@ interface ModalDialogProps {
   readonly titleId: string;
   readonly wide?: boolean;
   readonly media?: boolean;
+  readonly className?: string;
   readonly closeLabel?: string;
   readonly onClose: () => void;
   readonly children: ReactNode;
@@ -17,6 +18,7 @@ export function ModalDialog({
   titleId,
   wide = false,
   media = false,
+  className,
   closeLabel = 'Close',
   onClose,
   children
@@ -34,7 +36,7 @@ export function ModalDialog({
   return (
     <dialog
       ref={dialogRef}
-      className={`app-dialog${wide ? ' app-dialog--wide' : ''}${media ? ' app-dialog--media' : ''}`}
+      className={`app-dialog${wide ? ' app-dialog--wide' : ''}${media ? ' app-dialog--media' : ''}${className ? ` ${className}` : ''}`}
       aria-labelledby={titleId}
       onCancel={(event) => {
         event.preventDefault();

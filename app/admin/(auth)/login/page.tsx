@@ -34,6 +34,7 @@ export default async function AdminLoginPage({ searchParams }: {
           <label htmlFor="admin-password"><span>รหัสผ่าน</span><input id="admin-password" type="password" name="password" autoComplete="current-password" required disabled={!configured} suppressHydrationWarning /></label>
           <button type="submit" disabled={!configured} suppressHydrationWarning>เข้าสู่ระบบ</button>
         </form>
+        <a className="admin-register-link" href="/admin/register">สมัครเป็นผู้ดูแล</a>
         <a href="/">← กลับไปหน้าทัวร์</a>
       </section>
     </main>

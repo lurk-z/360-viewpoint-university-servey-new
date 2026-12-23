@@ -3,10 +3,12 @@ import { chatFixture } from '../test-support/chat-fixture';
 import { chatRequestSchema, type ChatRequest } from '../src/chat';
 import { createFallbackContentSnapshot } from '../src/content';
 import { answerGroundedQuestion } from '../src/server/chat-service';
+import { setupTourAssetFixtures } from './fixtures/panorama';
 
 // Exercise the real deterministic service using controlled published data. Do not
 // depend on Supabase availability or generate Gemini requests from UI regression tests.
 async function openChat(page: Page, options: { failProfileOnce?: boolean; english?: boolean } = {}) {
+  await setupTourAssetFixtures(page);
   const requests: ChatRequest[] = [];
   let profileFailed = false;
   await page.route('**/api/content', async (route) => {

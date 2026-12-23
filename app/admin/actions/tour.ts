@@ -4,7 +4,7 @@ import { revalidatePath, updateTag } from 'next/cache';
 import { z } from 'zod';
 import { createAdminSupabaseClient } from '../../../lib/supabase/admin';
 import { PUBLIC_CONTENT_CACHE_TAG } from '../../../src/server/content-repository';
-import { requireAdmin, requireStaff } from '../../../src/server/auth';
+import { requireAdmin } from '../../../src/server/auth';
 import {
   bootstrapTourProject,
   getAdminTourProject,
@@ -77,7 +77,7 @@ async function syncInfoGeometryFromStructure(structure: z.infer<typeof tourStruc
 }
 
 export async function saveTourStructureAction(_previousState: AdminActionState, formData: FormData): Promise<AdminActionState> {
-  const session = await requireStaff();
+  const session = await requireAdmin();
   try {
     const submitted = tourStructureDataSchema.safeParse(JSON.parse(formText(formData, 'structure')));
     if (!submitted.success) throw new AdminActionError('บันทึกไม่ได้: ' + submitted.error.issues.slice(0, 3).map((issue) => issue.message).join(' · '));
@@ -88,7 +88,6 @@ export async function saveTourStructureAction(_previousState: AdminActionState, 
     if (current.draftVersion !== expectedVersion) throw new AdminActionError('มีผู้ใช้อื่นบันทึกโครงสร้างหลังจากคุณเปิดหน้านี้ กรุณาโหลดข้อมูลล่าสุดแล้วตรวจอีกครั้ง');
     const submittedIds = new Set(structure.scenes.map((scene) => scene.id));
     const removedSceneIds = current.draft.scenes.filter((scene) => !submittedIds.has(scene.id)).map((scene) => scene.id);
-    if (removedSceneIds.length && session.role !== 'admin') throw new AdminActionError('เฉพาะ Admin ที่ลบฉากออกจากโครงสร้างทัวร์ได้');
     const nextVersion = current.draftVersion + 1;
     const admin = createAdminSupabaseClient();
     const { data, error } = await admin.from('tour_projects').update({

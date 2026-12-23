@@ -75,6 +75,32 @@ export const fitmClassrooms: TourSupplementalMediaGroup = {
   ]
 };
 
+const fitmClassroomsByFloor = ([2, 3, 4] as const).map((floor) => ({
+  floor,
+  group: {
+    id: `${fitmClassrooms.id}-floor-${floor}`,
+    title: { th: `ห้องเรียนตัวอย่าง ชั้น ${floor}`, en: `Sample classrooms · Floor ${floor}` },
+    description: {
+      th: `เลือกห้องบนชั้น ${floor} เพื่อชมบรรยากาศแบบ 360 องศา`,
+      en: `Choose a room on floor ${floor} to explore in 360 degrees.`
+    },
+    items: fitmClassrooms.items.filter((item) => item.floor === floor)
+  } satisfies TourSupplementalMediaGroup
+}));
+
+const fitmFirstFloorRooms = ['puangSaedRoom', 'puangKhramRoom1', 'puangKhrangRoom2'] as const satisfies readonly SceneId[];
+
+export function getFitmFirstFloorRoomIds(sceneId: SceneId, activeSceneIds: readonly SceneId[]): readonly SceneId[] {
+  const rooms: readonly SceneId[] = fitmFirstFloorRooms;
+  if (!/^fitmInterior\d+$/.test(sceneId) && !rooms.includes(sceneId)) return [];
+  return rooms.filter((id) => id !== sceneId && activeSceneIds.includes(id));
+}
+
+function getFitmClassroomFloor(sceneId: SceneId): number | undefined {
+  const floorMatch = /^fitmFloor([234])Point\d+[A-Z]?$/.exec(sceneId);
+  return floorMatch ? Number(floorMatch[1]) : undefined;
+}
+
 const fitmCoworkingSampleRooms: TourSupplementalMediaGroup = {
   id: 'fitm-coworking-sample-rooms',
   title: { th: 'ห้องตัวอย่าง Co-working Space', en: 'Co-working Space sample rooms' },
@@ -278,20 +304,10 @@ const femaleDormitory2FloorPlans: TourSupplementalMediaGroup = {
   })
 };
 
-function isFitmInteriorScene(sceneId: SceneId): boolean {
-  return sceneId.startsWith('fitmInterior')
-    || sceneId.startsWith('fitmFloor')
-    || sceneId.startsWith('itiElectricalLab')
-    || sceneId.startsWith('mechanicalLab')
-    || sceneId === 'puangSaedRoom'
-    || sceneId === 'puangKhramRoom1'
-    || sceneId === 'puangKhrangRoom2';
-}
-
 export function getTourSupplementalMediaGroups(sceneId: SceneId): readonly TourSupplementalMediaGroup[] {
-  if (sceneId === 'fitmInterior7') return [fitmClassrooms, fitmCoworkingSampleRooms];
-  if (sceneId.startsWith('fitmCoworkingSpace')) return [fitmCoworkingSampleRooms];
-  if (isFitmInteriorScene(sceneId)) return [fitmClassrooms];
+  if (sceneId === 'fitmInterior7' || sceneId.startsWith('fitmCoworkingSpace')) return [fitmCoworkingSampleRooms];
+  const classrooms = fitmClassroomsByFloor.find(({ floor }) => floor === getFitmClassroomFloor(sceneId));
+  if (classrooms?.group.items.length) return [classrooms.group];
   if (sceneId === 'maleDormitory' || sceneId === 'maleDormitoryGroundFloorMinimart') {
     return [maleDormitoryRoomsAndFacilities, maleDormitoryFloorPlans];
   }
@@ -304,8 +320,7 @@ export function getDefaultSupplementalMediaItemId(
   sceneId: SceneId,
   group: TourSupplementalMediaGroup
 ): string | undefined {
-  const floorMatch = /^fitmFloor(\d)/.exec(sceneId);
-  const currentFloor = floorMatch ? Number(floorMatch[1]) : undefined;
+  const currentFloor = getFitmClassroomFloor(sceneId);
   return group.items.find((item) => item.floor === currentFloor)?.id ?? group.items[0]?.id;
 }
 

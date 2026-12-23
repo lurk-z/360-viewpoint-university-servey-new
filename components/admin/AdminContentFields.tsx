@@ -32,16 +32,24 @@ function TextField({ prefix, name, label, value = '', required = false, type = '
   return <label htmlFor={id}><span>{label}</span><input id={id} name={name} type={type} defaultValue={value} required={required} readOnly={readOnly} /></label>;
 }
 
-function TextArea({ prefix, name, label, value = '', required = false, rows = 3 }: {
+function TextArea({ prefix, name, label, value = '', required = false, rows = 3, hint }: {
   readonly prefix: string;
   readonly name: string;
   readonly label: string;
   readonly value?: string;
   readonly required?: boolean;
   readonly rows?: number;
+  readonly hint?: string;
 }) {
   const id = contentInputId(prefix, name);
-  return <label className="admin-field--wide" htmlFor={id}><span>{label}</span><textarea id={id} name={name} defaultValue={value} required={required} rows={rows} /></label>;
+  const hintId = hint ? `${id}-hint` : undefined;
+  return <div className="admin-field--wide admin-textarea-field">
+    <label htmlFor={id}>
+      <span>{label}</span>
+      <textarea id={id} name={name} defaultValue={value} required={required} rows={rows} aria-describedby={hintId} />
+    </label>
+    {hint ? <small id={hintId} className="admin-field-hint">{hint}</small> : null}
+  </div>;
 }
 
 export default function AdminContentFields({ kind, row, faculties = [], media = [] }: {
@@ -54,6 +62,7 @@ export default function AdminContentFields({ kind, row, faculties = [], media = 
   const sourceData = contentSource(data, kind);
   const prefix = row?.id ?? `new-${kind}`;
   const nameKey = kind === 'activities' || kind === 'hotspot_contents' ? 'title' : 'name';
+  const supportsDescriptionList = kind === 'hotspot_contents' || kind === 'faculties';
   const [step, setStep] = useState(0);
   const steps = ['ข้อมูลทั่วไป', 'ภาษาไทย', 'English', 'รูปและอ้างอิง', 'ตรวจสอบ'] as const;
   const existingImages = contentImages(data);
@@ -117,7 +126,7 @@ export default function AdminContentFields({ kind, row, faculties = [], media = 
       <TextField prefix={prefix} name="nameTh" label={kind === 'activities' ? 'ชื่อกิจกรรม' : kind === 'hotspot_contents' ? 'ชื่อในปุ่ม Info' : 'ชื่อ'} value={localizedField(data, nameKey, 'th')} required />
       {kind === 'programs' ? <><TextField prefix={prefix} name="departmentTh" label="ภาควิชา/หน่วยงาน (ไม่บังคับ)" value={localizedField(data, 'department', 'th')} /><TextField prefix={prefix} name="levelTh" label="ระดับการศึกษา" value={localizedField(data, 'level', 'th')} required /></> : null}
       {kind !== 'hotspot_contents' ? <TextArea prefix={prefix} name="summaryTh" label="สรุปย่อ" value={localizedField(data, 'summary', 'th')} required rows={2} /> : null}
-      <TextArea prefix={prefix} name="descriptionTh" label="รายละเอียด" value={localizedField(data, 'description', 'th')} required rows={5} />
+      <TextArea prefix={prefix} name="descriptionTh" label="รายละเอียด" value={localizedField(data, 'description', 'th')} required rows={5} hint={supportsDescriptionList ? 'ขึ้นบรรทัดใหม่แล้วพิมพ์ «- » หรือ «•» นำหน้าข้อที่ต้องการ เช่น «- เปิดวันจันทร์–ศุกร์» เว้นบรรทัดว่างเพื่อแยกย่อหน้า' : undefined} />
       {kind === 'programs' ? <><TextArea prefix={prefix} name="admissionTh" label="ข้อมูลการรับสมัคร" value={localizedField(data, 'admission', 'th')} required /><TextArea prefix={prefix} name="interestTagsTh" label="แท็กความสนใจ (หนึ่งรายการต่อบรรทัด)" value={localizedListField(data, 'interestTags', 'th')} rows={4} /><TextArea prefix={prefix} name="careerTagsTh" label="แท็กแนวทางอาชีพ (หนึ่งรายการต่อบรรทัด)" value={localizedListField(data, 'careerTags', 'th')} rows={4} /></> : null}
     </section>
 
@@ -126,7 +135,7 @@ export default function AdminContentFields({ kind, row, faculties = [], media = 
       <TextField prefix={prefix} name="nameEn" label={kind === 'activities' ? 'Activity name' : kind === 'hotspot_contents' ? 'Info title' : 'Name'} value={localizedField(data, nameKey, 'en')} required />
       {kind === 'programs' ? <><TextField prefix={prefix} name="departmentEn" label="Department (optional)" value={localizedField(data, 'department', 'en')} /><TextField prefix={prefix} name="levelEn" label="Degree level" value={localizedField(data, 'level', 'en')} required /></> : null}
       {kind !== 'hotspot_contents' ? <TextArea prefix={prefix} name="summaryEn" label="Summary" value={localizedField(data, 'summary', 'en')} required rows={2} /> : null}
-      <TextArea prefix={prefix} name="descriptionEn" label="Description" value={localizedField(data, 'description', 'en')} required rows={5} />
+      <TextArea prefix={prefix} name="descriptionEn" label="Description" value={localizedField(data, 'description', 'en')} required rows={5} hint={supportsDescriptionList ? 'Start each list item on a new line with “- ” or “•”, e.g. “- Open Monday to Friday”. Leave a blank line between paragraphs.' : undefined} />
       {kind === 'programs' ? <><TextArea prefix={prefix} name="admissionEn" label="Admission information" value={localizedField(data, 'admission', 'en')} required /><TextArea prefix={prefix} name="interestTagsEn" label="Interest tags (one per line)" value={localizedListField(data, 'interestTags', 'en')} rows={4} /><TextArea prefix={prefix} name="careerTagsEn" label="Career tags (one per line)" value={localizedListField(data, 'careerTags', 'en')} rows={4} /></> : null}
     </section>
 

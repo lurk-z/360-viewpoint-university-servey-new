@@ -25,7 +25,7 @@ const dbUrl = (index: number) => new URL(String(mocks.dbFetch.mock.calls[index]?
 
 beforeEach(() => {
   vi.resetAllMocks();
-  mocks.getSession.mockResolvedValue({ role: 'editor' });
+  mocks.getSession.mockResolvedValue({ role: 'admin' });
 });
 
 describe('tour history comparison endpoint', () => {

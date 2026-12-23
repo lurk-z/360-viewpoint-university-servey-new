@@ -9,12 +9,12 @@ import {
   getAdminTaskSummary,
   getVisitStatistics
 } from '../../../src/server/admin-repository';
-import { requireStaff } from '../../../src/server/auth';
+import { requireAdmin } from '../../../src/server/auth';
 import { getAdminTourProject } from '../../../src/server/tour-structure-repository';
 import { getTourPlaceSyncStatus } from '../../../src/tour-places';
 
 export default async function AdminDashboardPage() {
-  const session = await requireStaff();
+  const session = await requireAdmin();
   const [stats, summary, aiStatus, systemStatus, tasks, tourProject] = await Promise.all([
     getVisitStatistics(),
     getAdminDashboardSummary(),
@@ -29,7 +29,7 @@ export default async function AdminDashboardPage() {
   return (
     <section className="admin-page">
       <header className="admin-page__header"><div><p>DASHBOARD</p><h1>ภาพรวมระบบ</h1><span>สวัสดี {session.displayName || session.email}</span></div><a href="/?preview=admin" target="_blank">ดูเว็บไซต์แบบสด ↗</a></header>
-      <AdminSystemOnboarding status={systemStatus} tasks={tasks} role={session.role} compact />
+      <AdminSystemOnboarding status={systemStatus} tasks={tasks} compact />
       <section className="admin-task-inbox" aria-labelledby="admin-task-title">
         <header><div><p>TO DO</p><h2 id="admin-task-title">งานที่ควรตรวจสอบ</h2></div><a href="/admin/system">ดูรายละเอียดระบบ →</a></header>
         <div>
@@ -40,7 +40,7 @@ export default async function AdminDashboardPage() {
           <a href="/admin/places?status=archived"><strong>{tasks.archived}</strong><span>รายการในคลัง</span></a>
         </div>
       </section>
-      <AdminTourPlaceSync status={tourPlaceSyncStatus} role={session.role} />
+      <AdminTourPlaceSync status={tourPlaceSyncStatus} />
       <AdminAiStatus
         status={aiStatus}
         publishedFaculties={summary.publishedFaculties}

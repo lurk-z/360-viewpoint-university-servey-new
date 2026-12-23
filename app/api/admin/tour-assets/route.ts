@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { createAdminSupabaseClient } from '../../../../lib/supabase/admin';
-import { requireAdmin, requireStaff } from '../../../../src/server/auth';
+import { requireAdmin } from '../../../../src/server/auth';
 import { writeAdminAuditLog } from '../../../../src/server/tour-structure-repository';
 
 const bodySchema = z.object({
@@ -15,7 +15,7 @@ const bodySchema = z.object({
 }).refine((value) => Math.abs(value.width / value.height - 2) <= 0.02, 'Panorama must use a 2:1 ratio');
 
 export async function POST(request: Request) {
-  const session = await requireStaff();
+  const session = await requireAdmin();
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return Response.json({ error: 'ข้อมูลไฟล์ Panorama ไม่ถูกต้อง' }, { status: 400 });
   const admin = createAdminSupabaseClient();

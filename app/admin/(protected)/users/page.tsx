@@ -1,31 +1,34 @@
-import { redirect } from 'next/navigation';
 import { createAdminSupabaseClient } from '../../../../lib/supabase/admin';
-import { requireStaff } from '../../../../src/server/auth';
+import { requireAdmin } from '../../../../src/server/auth';
+import { isAdminRegistrationAvailable } from '../../../../src/server/admin-access';
+import type { AdminAccessRequest } from '../../../../src/admin-registration';
 import AdminUserManagement from '../../../../components/admin/AdminUserManagement';
 
-interface ProfileRow {
-  readonly user_id: string;
-  readonly display_name: string;
-  readonly role: 'admin' | 'editor';
-}
-
 export default async function AdminUsersPage() {
-  const session = await requireStaff();
-  if (session.role !== 'admin') redirect('/admin');
+  await requireAdmin();
   const supabase = createAdminSupabaseClient();
-  const [{ data: authData }, { data: profiles }] = await Promise.all([
-    supabase.auth.admin.listUsers({ page: 1, perPage: 200 }),
-    supabase.from('admin_profiles').select('user_id,display_name,role').order('created_at')
+  const [profiles, pending, recent, registrationAvailable] = await Promise.all([
+    supabase.from('admin_profiles').select('user_id,display_name').eq('role', 'admin').order('created_at'),
+    supabase.from('admin_access_requests').select('user_id,email,display_name,status,created_at,decided_at')
+      .eq('status', 'pending').order('created_at'),
+    supabase.from('admin_access_requests').select('user_id,email,display_name,status,created_at,decided_at')
+      .neq('status', 'pending').order('decided_at', { ascending: false }).limit(20),
+    isAdminRegistrationAvailable()
   ]);
-  const profileRows = (profiles ?? []) as ProfileRow[];
+  const admins = await Promise.all((profiles.data ?? []).map(async (profile) => {
+    const { data } = await supabase.auth.admin.getUserById(profile.user_id);
+    return { userId: String(profile.user_id), displayName: String(profile.display_name), email: data.user?.email ?? '' };
+  }));
+  const requests: AdminAccessRequest[] = [...(pending.data ?? []), ...(recent.data ?? [])].map((row) => ({
+    userId: String(row.user_id), email: String(row.email), displayName: String(row.display_name),
+    status: row.status, createdAt: String(row.created_at), decidedAt: row.decided_at as string | null
+  }));
 
   return (
     <section className="admin-page">
-      <header className="admin-page__header"><div><p>ACCESS CONTROL</p><h1>ผู้ใช้งานระบบ</h1><span>เฉพาะบัญชีที่ได้รับคำเชิญและมี role เท่านั้นที่เข้า Admin ได้</span></div></header>
-      <AdminUserManagement profiles={profileRows.map((profile) => {
-        const authUser = authData.users.find((user) => user.id === profile.user_id);
-        return { userId: profile.user_id, displayName: profile.display_name, email: authUser?.email ?? '', role: profile.role };
-      })} />
+      <header className="admin-page__header"><div><p>ACCESS CONTROL</p><h1>ผู้ใช้งานระบบ</h1><span>บัญชีที่ได้รับอนุมัติแล้วเท่านั้นจึงเข้าไปจัดการข้อมูลได้</span></div></header>
+      {(profiles.error || pending.error || recent.error) && <p className="admin-alert" role="alert">โหลดข้อมูลผู้ใช้หรือคำขอไม่ครบ กรุณาตรวจ Migration และสถานะ Supabase</p>}
+      <AdminUserManagement admins={admins} requests={requests} canDecide={registrationAvailable} />
     </section>
   );
 }

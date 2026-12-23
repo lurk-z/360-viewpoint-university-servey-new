@@ -4,7 +4,6 @@ import { activeIncomingTourArrows, incomingTourArrows, removeTourDraftScene, tog
 
 const mocks = vi.hoisted(() => ({
   requireAdmin: vi.fn(),
-  requireStaff: vi.fn(),
   getAdminTourProject: vi.fn(),
   from: vi.fn(),
   updateTag: vi.fn(),
@@ -14,7 +13,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('next/cache', () => ({ revalidatePath: mocks.revalidatePath, updateTag: mocks.updateTag }));
 vi.mock('../lib/supabase/admin', () => ({ createAdminSupabaseClient: () => ({ from: mocks.from }) }));
-vi.mock('./server/auth', () => ({ requireAdmin: mocks.requireAdmin, requireStaff: mocks.requireStaff }));
+vi.mock('./server/auth', () => ({ requireAdmin: mocks.requireAdmin }));
 vi.mock('./server/content-repository', () => ({ PUBLIC_CONTENT_CACHE_TAG: 'public-content' }));
 vi.mock('./server/tour-structure-repository', () => ({
   getAdminTourProject: mocks.getAdminTourProject, TOUR_PROJECT_ID: 'main',
@@ -85,8 +84,7 @@ beforeEach(() => {
   revisions = [];
   version = 3;
   simulateRace = false;
-  mocks.requireStaff.mockResolvedValue({ userId: 'staff-test', role: 'editor' });
-  mocks.requireAdmin.mockResolvedValue({ userId: 'admin-test' });
+  mocks.requireAdmin.mockResolvedValue({ userId: 'admin-test', role: 'admin' });
   mocks.getAdminTourProject.mockImplementation(async () => ({ installed: true, draft, published, draftVersion: version }));
   mocks.from.mockImplementation((table: string) => {
     if (table === 'tour_revisions') {
@@ -133,11 +131,11 @@ describe('Admin owns the tour draft', () => {
 
     expect(await publishTourStructureAction(idle, form(4))).toMatchObject({ status: 'success' });
     expect(published).toEqual(draft);
-    expect(mocks.requireAdmin).toHaveBeenCalledTimes(1);
+    expect(mocks.requireAdmin).toHaveBeenCalledTimes(2);
     expect(mocks.updateTag).toHaveBeenCalledWith('tour-structure');
   });
 
-  it('rejects missing targets, but lets Editor save unconnected work that Admin cannot publish', async () => {
+  it('rejects missing targets, but lets Admin save unconnected work without publishing it', async () => {
     const invalid = withNewScene(draft);
     invalid.scenes[0]!.hotspots.push(arrow('broken-arrow', 'missing'));
     expect(await saveTourStructureAction(idle, form(3, invalid))).toMatchObject({
@@ -154,7 +152,7 @@ describe('Admin owns the tour draft', () => {
     expect(writes).toHaveLength(1);
   });
 
-  it('keeps missing return arrows as warnings and blocks Editor from publishing', async () => {
+  it('keeps missing return arrows as warnings and blocks a non-admin from publishing', async () => {
     const oneWay = withNewScene(draft);
     oneWay.scenes.find((scene) => scene.id === 'newLab')!.hotspots = [];
     expect(analyzeTourStructure(oneWay)).toContainEqual(expect.objectContaining({ code: 'one-way', severity: 'warning' }));
@@ -196,9 +194,9 @@ describe('Admin owns the tour draft', () => {
     published = structuredClone(current);
     const withoutIncoming = updateTourDraftScene(current, 'entry', (scene) => ({ ...scene, hotspots: [] }));
     const submitted = removeTourDraftScene(withoutIncoming, 'hall');
-    expect(await saveTourStructureAction(idle, form(3, submitted))).toMatchObject({ status: 'error', message: expect.stringContaining('เฉพาะ Admin') });
+    mocks.requireAdmin.mockRejectedValueOnce(new Error('Admin only'));
+    await expect(saveTourStructureAction(idle, form(3, submitted))).rejects.toThrow('Admin only');
     expect(writes).toHaveLength(0);
-    mocks.requireStaff.mockResolvedValue({ userId: 'admin-test', role: 'admin' });
     expect(await saveTourStructureAction(idle, form(3, submitted))).toMatchObject({ status: 'success' });
     expect(draft.scenes.map(({ id }) => id)).toEqual(['entry']);
     expect(published.scenes).toHaveLength(2);

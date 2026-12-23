@@ -5,11 +5,10 @@ import type { TourStructureData, TourStructureScene } from '../../src/tour-struc
 import type { AdminTourAsset } from '../../src/server/tour-structure-repository';
 import AdminPanoramaUploader from './AdminPanoramaUploader';
 
-export default function AdminTourSceneForm({ data, scene, assets, role, assetStatus, setAssets, setAssetStatus, updateScene }: {
+export default function AdminTourSceneForm({ data, scene, assets, assetStatus, setAssets, setAssetStatus, updateScene }: {
   readonly data: TourStructureData;
   readonly scene: TourStructureScene;
   readonly assets: readonly AdminTourAsset[];
-  readonly role: 'admin' | 'editor';
   readonly assetStatus: string;
   readonly setAssets: Dispatch<SetStateAction<readonly AdminTourAsset[]>>;
   readonly setAssetStatus: (status: string) => void;
@@ -40,13 +39,13 @@ export default function AdminTourSceneForm({ data, scene, assets, role, assetSta
         <AdminPanoramaUploader onUploaded={(asset) => { setAssets((current) => [asset, ...current]); updateScene((current) => ({ ...current, panorama: asset.publicUrl })); }} />
         {assets.length ? <details className="admin-tour-assets"><summary>จัดการ Panorama ที่อัปโหลด ({assets.length})</summary>{assets.map((asset) => {
           const usage = data.scenes.filter((item) => item.panorama === asset.publicUrl).length;
-          return <article key={asset.id}><div><strong>{asset.fileName}</strong><small>{asset.width}×{asset.height} · {(asset.byteSize / 1024 / 1024).toFixed(1)} MB · ใช้ {usage} ฉาก</small></div>{role === 'admin' ? <button type="button" disabled={usage > 0} onClick={() => {
+          return <article key={asset.id}><div><strong>{asset.fileName}</strong><small>{asset.width}×{asset.height} · {(asset.byteSize / 1024 / 1024).toFixed(1)} MB · ใช้ {usage} ฉาก</small></div><button type="button" disabled={usage > 0} onClick={() => {
             if (!confirm(`ลบ ${asset.fileName} ถาวรหรือไม่?`)) return;
             setAssetStatus('กำลังลบ…');
             void fetch(`/api/admin/tour-assets?id=${encodeURIComponent(asset.id)}`, { method: 'DELETE' })
               .then(async (response) => { const body = await response.json() as { error?: string }; if (!response.ok) throw new Error(body.error); setAssets((current) => current.filter((item) => item.id !== asset.id)); setAssetStatus('ลบ Panorama แล้ว'); })
               .catch((error) => setAssetStatus(error instanceof Error ? error.message : 'ลบไม่สำเร็จ'));
-          }}>ลบ</button> : null}</article>;
+          }}>ลบ</button></article>;
         })}{assetStatus ? <p role="status">{assetStatus}</p> : null}</details> : null}
       </fieldset>
       <fieldset><legend>2. มุมเริ่มต้น</legend><div className="admin-inline-grid">

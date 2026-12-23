@@ -9,7 +9,6 @@ import {
   type TourScene
 } from './tour-data.ts';
 
-export type AdminRole = 'admin' | 'editor';
 export type ContentKind = 'faculties' | 'programs' | 'activities' | 'hotspot_contents';
 
 export interface LocalizedContent {

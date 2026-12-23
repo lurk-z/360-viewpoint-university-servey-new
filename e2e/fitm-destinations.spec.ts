@@ -1,12 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { PublicContentSnapshot } from '../src/content';
 import { createFallbackTourStructureSnapshot } from '../src/tour-structure';
+import { testPanorama } from './fixtures/panorama';
 
-// A small 2:1 JPEG keeps the browser test independent of campus image sizes.
-const testPanorama = Buffer.from(
-  '/9j/2wBDAAoHBwgHBgoICAgLCgoLDhgQDg0NDh0VFhEYIx8lJCIfIiEmKzcvJik0KSEiMEExNDk7Pj4+JS5ESUM8SDc9Pjv/2wBDAQoLCw4NDhwQEBw7KCIoOzs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozv/wAARCACAAQADASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAb/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFgEBAQEAAAAAAAAAAAAAAAAAAAUG/8QAFBEBAAAAAAAAAAAAAAAAAAAAAP/aAAwDAQACEQMRAD8AnwFZmgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH/9k=',
-  'base64'
-);
 const classroomAsset = /\/temp-faculty-(?:floor\d-ex_room\d|floor4-4-(?:20|01A))\.jpg(?:\?|$)/;
 const names = ['puangSaedRoom', 'puangKhramRoom1', 'fitmInterior10', 'fitmCoworkingSpace1'] as const;
 const fitm = {
@@ -19,13 +15,30 @@ const fitm = {
   images: [],
   source: { label: { th: 'ข้อมูลทดสอบ', en: 'Test data' } }
 } satisfies PublicContentSnapshot['faculties'][number];
+const sampleProgram = {
+  id: 'fixture-program',
+  facultyId: fitm.id,
+  slug: 'fixture-program',
+  name: {
+    th: 'หลักสูตรทดสอบหนึ่ง สาขาเทคโนโลยีและการจัดการอุตสาหกรรม สำหรับการทดสอบชื่อหลักสูตรที่ยาว',
+    en: 'Test program one with an extended name for the faculty and program details layout'
+  },
+  level: { th: 'ปริญญาตรี', en: 'Bachelor' },
+  summary: { th: 'สรุปหลักสูตรทดสอบ', en: 'Test program summary' },
+  description: { th: 'รายละเอียดหลักสูตรทดสอบแบบเต็มหน้า '.repeat(40).trim(), en: 'Full page program test' },
+  admission: { th: 'ดูประกาศการรับสมัคร', en: 'See admissions' },
+  source: { label: { th: 'ข้อมูลทดสอบ', en: 'Test data' } }
+} satisfies PublicContentSnapshot['programs'][number];
 const content = {
   version: 9_056, generatedAt: '2026-12-11T00:00:00.000Z', source: 'database',
   faculties: [
     fitm,
     { ...fitm, id: 'fixture-other', slug: 'other-faculty', sceneId: undefined, name: { th: 'คณะทดสอบอื่น', en: 'Another faculty' } }
   ],
-  programs: [], activities: [], hotspots: []
+  programs: [sampleProgram, {
+    ...sampleProgram, id: 'fixture-program-two', slug: 'fixture-program-two',
+    name: { th: 'หลักสูตรทดสอบสอง', en: 'Test program two' }
+  }], activities: [], hotspots: []
 } satisfies PublicContentSnapshot;
 
 async function setupTour(page: Page, archivedId?: string) {
@@ -86,8 +99,7 @@ test('FITM shortcuts work from the destinations and faculty menus and keep the c
   await facultyButtons.getByRole('button', { name: /คณะทดสอบอื่น/ }).click();
   const facultyShortcut = academics.getByRole('button', { name: 'ชมสถานที่ในคณะ' });
   await expect(facultyShortcut).toHaveCount(0);
-  const facultyBack = academics.locator('.academics-programs .academics-back');
-  if (await facultyBack.isVisible()) await facultyBack.click();
+  await academics.getByRole('button', { name: 'กลับไปเลือกคณะ' }).click();
   await facultyButtons.getByRole('button', { name: /คณะเทคโนโลยีและการจัดการอุตสาหกรรม/ }).click();
   await facultyShortcut.click();
   const destinations = page.getByRole('dialog', { name: 'ไปยังสถานที่' });
@@ -101,6 +113,7 @@ test('FITM shortcuts work from the destinations and faculty menus and keep the c
   await classroomButton.click();
   const classrooms = page.getByRole('dialog', { name: 'ห้องเรียนตัวอย่าง' });
   await expect(classrooms).toBeVisible();
+  await expect(classrooms.getByRole('tab')).toHaveCount(6);
   await expect(page.locator('dialog[open]')).toHaveCount(1);
   await classrooms.getByRole('tab', { name: /ห้องเรียน 4-20/ }).click();
   await expect(classrooms.getByRole('tab', { name: /ห้องเรียน 4-20/ })).toHaveAttribute('aria-selected', 'true');
@@ -148,4 +161,68 @@ test('search accepts both languages and omits a shortcut after its scene is arch
   await expect(preview).toBeVisible();
   await expect(preview).not.toHaveAttribute('data-scene-id', /.+/);
   await expect(englishDialog.getByRole('button', { name: /FITM Corridor by Room 4-20/ })).toHaveCount(1);
+});
+
+test('academic details use a single panel with keyboard back navigation and local Thai fonts', async ({ page }) => {
+  await setupTour(page);
+  await openHeaderAction(page, /^คณะและหลักสูตร$/);
+  const dialog = page.getByRole('dialog', { name: 'ข้อมูลคณะและหลักสูตร' });
+  await expect(dialog.locator('.academics-faculties')).toBeVisible();
+  await expect(dialog.locator('.academics-programs, .academics-detail')).toHaveCount(0);
+  await dialog.getByRole('button', { name: /คณะเทคโนโลยีและการจัดการอุตสาหกรรม/ }).click();
+  await expect(dialog.locator('#academics-faculty-heading')).toBeFocused();
+  await expect(dialog.locator('.academics-faculties, .academics-detail')).toHaveCount(0);
+
+  await dialog.getByRole('button', { name: /หลักสูตรทดสอบหนึ่ง/ }).click();
+  await expect(dialog.locator('#academics-program-heading')).toHaveText(sampleProgram.name.th);
+  await expect(dialog.locator('#academics-program-heading')).toBeFocused();
+  await expect(dialog.locator('.academics-faculties, .academics-programs')).toHaveCount(0);
+  await expect(dialog.locator('.academics-layout > .academics-navigation')).toHaveCSS('position', 'static');
+  const layout = await dialog.locator('.dialog-card').evaluate((card) => {
+    const navigation = card.querySelector('.academics-navigation')!;
+    const heading = card.querySelector('#academics-program-heading')!;
+    card.scrollTop = 0;
+    const topBefore = navigation.getBoundingClientRect().top;
+    const navBottom = navigation.getBoundingClientRect().bottom;
+    const headingTop = heading.getBoundingClientRect().top;
+    card.scrollTop = card.scrollHeight;
+    const scroll = card.scrollTop;
+    const movement = topBefore - navigation.getBoundingClientRect().top;
+    card.scrollTop = 0;
+    return { navBottom, headingTop, movement, scroll, overflow: card.scrollWidth - card.clientWidth };
+  });
+  expect(layout.scroll).toBeGreaterThan(0);
+  expect(layout.movement).toBeCloseTo(layout.scroll, 0);
+  expect(layout.navBottom).toBeLessThan(layout.headingTop);
+  expect(layout.overflow).toBeLessThanOrEqual(1);
+  await dialog.getByRole('combobox', { name: 'หลักสูตร', exact: true }).selectOption('fixture-program-two');
+  await expect(dialog.locator('#academics-program-heading')).toHaveText('หลักสูตรทดสอบสอง');
+  await dialog.getByRole('button', { name: 'กลับไปเลือกหลักสูตร' }).press('Enter');
+  await expect(dialog.locator('.academics-program-list')).toBeVisible();
+
+  await dialog.getByRole('combobox', { name: 'คณะ', exact: true }).selectOption('fixture-other');
+  await expect(dialog.locator('#academics-faculty-heading')).toHaveText('คณะทดสอบอื่น');
+  await expect(dialog.locator('.academics-detail, .academics-program-list')).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'กลับไปเลือกคณะ' }).press('Enter');
+  await expect(dialog.locator('#academics-faculties-heading')).toBeFocused();
+  expect(await dialog.locator('.dialog-card').evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+  expect(await dialog.evaluate(async (element) => {
+    await document.fonts.ready;
+    return getComputedStyle(element).fontFamily.includes('Noto Sans Thai Variable')
+      && [...document.fonts].some((face) => face.family.includes('Noto Sans Thai Variable') && face.status === 'loaded');
+  })).toBe(true);
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+
+  await page.route('**/api/chat', (route) => route.fulfill({ json: {
+    intent: 'answer', answered: true, answer: 'ดูรายละเอียดหลักสูตรได้ที่นี่',
+    relatedSceneIds: [], relatedProgramIds: ['fixture-program-two'],
+    comparisonProgramIds: [], programRecommendations: [], needsRecommendationProfile: false, fallback: false
+  } }));
+  await page.getByRole('button', { name: 'เปิดผู้ช่วย AI' }).click();
+  await page.locator('#tour-chat-input').fill('ขอรายละเอียดหลักสูตรทดสอบสอง');
+  await page.getByRole('button', { name: 'ส่ง', exact: true }).click();
+  await page.locator('.tour-chat__programs').getByRole('button', { name: /หลักสูตรทดสอบสอง/ }).click();
+  await expect(dialog.locator('#academics-program-heading')).toHaveText('หลักสูตรทดสอบสอง');
+  await expect(dialog.locator('.academics-faculties, .academics-programs')).toHaveCount(0);
 });

@@ -3,7 +3,7 @@
 import { z } from 'zod';
 import { createServerSupabaseClient } from '../../../lib/supabase/server';
 import { isTourPlaceLink } from '../../../src/tour-places';
-import { requireAdmin, requireStaff } from '../../../src/server/auth';
+import { requireAdmin } from '../../../src/server/auth';
 import { syncTourPlaces } from '../../../src/server/tour-place-sync';
 import { getAdminTourProject, writeAdminAuditLog } from '../../../src/server/tour-structure-repository';
 import {
@@ -22,7 +22,7 @@ import {
 } from '../../../src/server/admin-action-shared';
 
 export async function saveContentAction(_previousState: AdminActionState, formData: FormData): Promise<AdminActionState> {
-  const session = await requireStaff();
+  const session = await requireAdmin();
   try {
     const kind = contentKindSchema.parse(formText(formData, 'kind'));
     const id = formText(formData, 'id');
@@ -194,7 +194,7 @@ export async function deleteContentAction(_previousState: AdminActionState, form
 }
 
 export async function restoreContentRevisionAction(_previousState: AdminActionState, formData: FormData): Promise<AdminActionState> {
-  const session = await requireStaff();
+  const session = await requireAdmin();
   try {
     const kind = contentKindSchema.parse(formText(formData, 'kind'));
     const id = formText(formData, 'id');

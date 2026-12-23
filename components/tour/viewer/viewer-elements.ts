@@ -94,7 +94,11 @@ export function buildInfoMarkers(sceneId: SceneId, callbacks: ViewerCallbacks): 
     const openHotspot = (): void => callbacks.onInfo(hotspot);
     element.type = 'button';
     element.className = 'info-hotspot';
-    element.textContent = 'i';
+    const glyph = document.createElement('span');
+    glyph.className = 'info-hotspot__glyph';
+    glyph.setAttribute('aria-hidden', 'true');
+    glyph.textContent = 'i';
+    element.append(glyph);
     element.setAttribute('aria-label', `${message(callbacks.locale, 'infoPoint')}: ${title}`);
     element.addEventListener('pointerdown', (event) => {
       if (event.pointerType === 'mouse' || !event.isPrimary) return;

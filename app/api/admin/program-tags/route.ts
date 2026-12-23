@@ -12,7 +12,6 @@ export async function POST(request: Request) {
   if (!isTrustedSameOriginPost(request)) return Response.json({ error: 'Invalid origin' }, { status: 403 });
   const session = await getAdminSession();
   if (!session) return Response.json({ error: 'Unauthorized' }, { status: 401 });
-  if (session.role !== 'admin') return Response.json({ error: 'Admin permission required' }, { status: 403 });
   try {
     const result = await generateAndPublishProgramTagBatch();
     if (result.updated > 0) revalidateTag(PUBLIC_CONTENT_CACHE_TAG, { expire: 0 });

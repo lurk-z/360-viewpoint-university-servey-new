@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from 'next';
+import '@fontsource-variable/noto-sans-thai';
 import '../src/styles.css';
 import DevelopmentRuntime from '../components/DevelopmentRuntime';
 

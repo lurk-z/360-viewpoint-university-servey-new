@@ -12,6 +12,7 @@ import {
   type SceneId
 } from '../../src/tour-data';
 import { ModalDialog } from '../ModalDialog';
+import DescriptionBlocks from '../DescriptionBlocks';
 import TourIcon from './TourIcon';
 
 function ReferenceLine({ hotspot, locale }: { readonly hotspot: InfoHotspot; readonly locale: Locale }) {
@@ -46,7 +47,7 @@ export function TourInfoDialog({
         <p className="eyebrow">{message(locale, 'infoPoint')}</p>
         <h2 id="info-dialog-title">{localize(hotspot.title, locale)}</h2>
         <p className="scene-alt-title">{localize(hotspot.title, alternativeLocale)}</p>
-        <p className="dialog-description">{localize(hotspot.description, locale)}</p>
+        <DescriptionBlocks className="dialog-description info-description" text={localize(hotspot.description, locale)} />
         <ReferenceLine hotspot={hotspot} locale={locale} />
         {hotspot.images?.length ? (
           <div className="info-gallery">

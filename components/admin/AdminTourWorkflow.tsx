@@ -42,7 +42,6 @@ export function AdminTourActions({
   issues,
   draftVersion,
   publishedVersion,
-  role,
   saveAction,
   saveState,
   saving,
@@ -58,7 +57,6 @@ export function AdminTourActions({
   readonly issues: readonly TourStructureIssue[];
   readonly draftVersion: number;
   readonly publishedVersion: number | null;
-  readonly role: 'admin' | 'editor';
   readonly saveAction: (payload: FormData) => void;
   readonly saveState: AdminActionState;
   readonly saving: boolean;
@@ -72,7 +70,8 @@ export function AdminTourActions({
   return (
     <div className="admin-tour-actions">
       <form action={saveAction}><input type="hidden" name="structure" value={JSON.stringify(data)} /><input type="hidden" name="draftVersion" value={draftVersion} /><button className="admin-button" type="submit" disabled={saving || publishing || !parsed || !dirty || versionConflict}>{saving ? 'กำลังบันทึก…' : 'บันทึกฉบับร่าง'}</button>{saveState.message ? <p role="status" className={`admin-action-message is-${saveState.status}`}>{saveState.message}</p> : null}</form>
-      {role === 'admin' ? <form action={publishAction}><input type="hidden" name="draftVersion" value={draftVersion} /><button className="admin-button admin-button--publish" type="submit" disabled={saving || publishing || dirty || issues.some((issue) => issue.severity === 'error')}>{publishing ? 'กำลังเผยแพร่…' : 'เผยแพร่โครงสร้างทัวร์'}</button>{publishState.message ? <p role="status" className={`admin-action-message is-${publishState.status}`}>{publishState.message}</p> : null}</form> : null}
+
+      <form action={publishAction}><input type="hidden" name="draftVersion" value={draftVersion} /><button className="admin-button admin-button--publish" type="submit" disabled={saving || publishing || dirty || issues.some((issue) => issue.severity === 'error')}>{publishing ? 'กำลังเผยแพร่…' : 'เผยแพร่โครงสร้างทัวร์'}</button>{publishState.message ? <p role="status" className={`admin-action-message is-${publishState.status}`}>{publishState.message}</p> : null}</form>
       <a className="admin-button admin-button--secondary" href="/tour-preview" target="_blank" rel="noreferrer">ดูตัวอย่างฉบับร่างที่บันทึกแล้ว ↗</a>
       {dirty && <button type="button" disabled={saving || publishing} onClick={onDiscard}>ละทิ้งการแก้ไข</button>}
       {dirty && <p role="status">{versionConflict ? 'มีฉบับร่างใหม่จากหน้าต่างอื่น กรุณาโหลดข้อมูลล่าสุดก่อนแก้ไขต่อ' : 'บันทึกฉบับร่างก่อนเปิดดูการแก้ไขหรือเผยแพร่'}</p>}
@@ -81,9 +80,8 @@ export function AdminTourActions({
   );
 }
 
-export function AdminTourRevisions({ revisions, role, draftVersion, disabled }: {
+export function AdminTourRevisions({ revisions, draftVersion, disabled }: {
   readonly revisions: readonly AdminTourRevision[];
-  readonly role: 'admin' | 'editor';
   readonly draftVersion: number;
   readonly disabled: boolean;
 }) {
@@ -104,7 +102,7 @@ export function AdminTourRevisions({ revisions, role, draftVersion, disabled }: 
               <strong>v{revision.version} · {actions[revision.action] ?? revision.action}</strong>
               <time dateTime={revision.createdAt}>{new Date(revision.createdAt).toLocaleString('th-TH', { timeZone: 'Asia/Bangkok' })}</time>
             </div>
-            {role === 'admin' ? <RestoreTourRevision revision={revision} draftVersion={draftVersion} disabled={disabled} /> : null}
+            <RestoreTourRevision revision={revision} draftVersion={draftVersion} disabled={disabled} />
             <AdminTourRevisionChanges revisionId={revision.id} />
           </article>
         ))}

@@ -3,7 +3,6 @@
 import { useActionState, useState } from 'react';
 import { bootstrapTourStructureAction } from '../../app/admin/actions/tour';
 import type { AdminActionState } from '../../src/server/admin-action-shared';
-import type { AdminRole } from '../../src/content';
 import type { AdminSystemStatus, AdminTaskSummary } from '../../src/server/admin-repository';
 import { useAdminActionRefresh } from './useAdminActionRefresh';
 
@@ -13,18 +12,17 @@ const migrationNames: Readonly<Record<string, string>> = {
   '202608070001': 'CMS และบัญชีผู้ดูแล',
   '202608070002': 'การเชื่อมคณะกับฉาก',
   '202608240001': 'โควตาและสถิติ AI',
-  '202608290001': 'Revision และ Visual Tour Editor'
+  '202608290001': 'Revision และ Visual Tour Editor',
+  '202612230001': 'สมัครและอนุมัติ Admin'
 };
 
 export default function AdminSystemOnboarding({
   status,
   tasks,
-  role,
   compact = false
 }: {
   readonly status: AdminSystemStatus;
   readonly tasks?: AdminTaskSummary;
-  readonly role: AdminRole;
   readonly compact?: boolean;
 }) {
   const [copyMessage, setCopyMessage] = useState('');
@@ -75,7 +73,7 @@ export default function AdminSystemOnboarding({
           <p>{copyMessage || 'กดคัดลอก แล้วเปิด Supabase → SQL Editor → New query → วาง → Run'}</p>
         </div>
       ) : null}
-      {!compact && role === 'admin' && status.missingMigrations.length === 0 && !status.dynamicTourReady ? (
+      {!compact && status.missingMigrations.length === 0 && !status.dynamicTourReady ? (
         <form action={action}>
           <button className="admin-button" type="submit" disabled={pending}>
             {pending ? 'กำลังนำเข้าโครงสร้าง…' : 'นำโครงสร้างเริ่มต้นเข้า Visual Tour Editor'}

@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import type { AdminRole, ContentKind } from '../../src/content';
+import type { ContentKind } from '../../src/content';
 import type { AdminContentRow } from '../../src/server/admin-repository';
 import type { AdminMediaOption } from './AdminImageGalleryFields';
 import AdminRevisionHistory from './AdminRevisionHistory';
@@ -26,7 +26,6 @@ interface AdminContentEditorProps {
   readonly initialStatusFilter?: string;
   readonly initialQuery?: string;
   readonly rows: readonly AdminContentRow[];
-  readonly role: AdminRole;
   readonly faculties?: readonly FacultyOption[];
   readonly facultyProgramStats?: Readonly<Record<string, { readonly total: number; readonly published: number }>>;
   readonly facultyFilter?: FacultyOption;
@@ -40,7 +39,6 @@ export default function AdminContentEditor({
   title,
   description,
   rows,
-  role,
   faculties = [],
   facultyProgramStats = {},
   facultyFilter,
@@ -155,7 +153,6 @@ export default function AdminContentEditor({
                   หลักสูตรเผยแพร่ {programStats.published} รายการกำลังถูกซ่อนจาก Tour และ AI เมื่อเผยแพร่คณะนี้อีกครั้ง หลักสูตรจะกลับมาแสดงโดยอัตโนมัติ
                 </p>
               ) : null}
-              {role === 'admin' ? (
                 <AdminLazyDetails className="admin-workflow-actions" summary="จัดการการเผยแพร่และรายการ">
                   <div className="admin-record-actions">
                   <AdminContentActionForm
@@ -219,7 +216,6 @@ export default function AdminContentEditor({
                   />
                   </div>
                 </AdminLazyDetails>
-              ) : <p className="admin-editor-note">Editor บันทึกฉบับร่างได้ การเผยแพร่ต้องให้ Admin ตรวจสอบ</p>}
             </article>
           );
         })}

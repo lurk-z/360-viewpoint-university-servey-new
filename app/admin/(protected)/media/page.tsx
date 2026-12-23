@@ -1,11 +1,11 @@
 import AdminMediaUploader from '../../../../components/admin/AdminMediaUploader';
 import AdminMediaLibrary from '../../../../components/admin/AdminMediaLibrary';
 import { createServerSupabaseClient } from '../../../../lib/supabase/server';
-import { requireStaff } from '../../../../src/server/auth';
+import { requireAdmin } from '../../../../src/server/auth';
 import { getMediaUsageIndex } from '../../../../src/server/media-usage';
 
 export default async function AdminMediaPage() {
-  const session = await requireStaff();
+  await requireAdmin();
   const supabase = await createServerSupabaseClient();
   const { data, error } = await supabase.storage.from('content-media').list('', {
     limit: 200,
@@ -29,7 +29,7 @@ export default async function AdminMediaPage() {
       {error ? <p className="admin-form-error">ไม่สามารถอ่าน Storage: {error.message}</p> : null}
       {usageResult.failed && !error ? <p className="admin-form-error">ไม่สามารถตรวจสอบว่ารูปถูกใช้งานที่ใด จึงปิดการลบรูปชั่วคราวเพื่อป้องกันข้อมูลเสียหาย</p> : null}
       <AdminMediaLibrary
-        canDelete={session.role === 'admin' && !usageResult.failed}
+        canDelete={!usageResult.failed}
         items={items.map((item) => ({ ...item, usage: usageResult.index[item.path] ?? [] }))}
       />
     </section>

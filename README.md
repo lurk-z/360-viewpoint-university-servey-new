@@ -148,10 +148,21 @@ Migration ต้องรันตามลำดับใน Supabase SQL Edito
 2. `202608070002_linked_faculty_content.sql`
 3. `202608240001_ai_rate_limits_and_metrics.sql`
 4. `202608290001_admin_workflow_and_tour_structure.sql`
+5. `202612010001_service_role_data_api_grants.sql`
+6. `202612230001_admin_access_requests.sql`
 
 หลัง Migration ลำดับที่ 4 ให้เปิด `/admin/system` แล้วกด “นำโครงสร้างเริ่มต้นเข้า Visual Tour Editor” หนึ่งครั้ง ระบบเป็น idempotent และไม่เขียนทับโครงการที่มีอยู่แล้ว
 
-`Editor` แก้ draft และอัปโหลดรูปได้ ส่วน `Admin` จึงจะเผยแพร่ ยกเลิกเผยแพร่ เก็บเข้าคลัง ลบ และจัดการบัญชีได้
+มีสิทธิ์จัดการระบบระดับเดียวคือ **Admin** การยืนยันอีเมลไม่ให้สิทธิ์จนกว่า Admin อนุมัติในเมนู **ผู้ใช้งาน** Migration ใหม่คง Admin เดิมไว้และถอดเฉพาะสิทธิ์ Editor โดยไม่ลบบัญชี Supabase เจ้าของบัญชีเดิมต้องเข้าสู่ระบบแล้วส่งคำขอเอง
+
+### เปิดระบบสมัคร Admin
+
+1. ใช้ Supabase แยกสำหรับทดสอบก่อน สำรองข้อมูลสิทธิ์ ตรวจว่าบัญชี Admin เดิมเข้าได้ แล้วรัน Migration ลำดับที่ 5 หากยังไม่ได้ใช้ และลำดับที่ 6 บนฐานที่ตั้งใจ
+2. ใน Supabase Authentication เปิด Email Signups และ **Confirm email** เปลี่ยนเทมเพลต **Confirm signup** ให้แสดงรหัส `{{ .Token }}` แทนลิงก์ยืนยัน เช่น `<p>รหัสยืนยัน: {{ .Token }}</p>` และกำหนด SMTP สำหรับส่งถึงผู้สมัครนอกทีม ห้ามปิด Confirm email เพื่อข้ามการตรวจ
+3. ตั้ง URL จริงผ่าน HTTPS เช่น `ADMIN_REGISTRATION_ORIGIN=https://tour.example.ac.th` จากนั้นตั้ง `ADMIN_REGISTRATION_ENABLED=true` ระบบอนุญาต HTTP เฉพาะ loopback ในโหมด development เช่น `http://localhost:3000` ถ้าใช้ Apache ให้ส่ง Host และโปรโตคอลจริงไปยังแอป และเขียนทับ forwarded headers ที่ผู้ใช้ส่งเอง
+4. ทดสอบบน Staging ด้วย Gmail หรืออีเมลมหาวิทยาลัยที่ควบคุมเอง: รับรหัส → ยืนยัน → เห็นสถานะรอ → ไม่เข้า Admin หรืออัปโหลดไฟล์ได้ → Admin อนุมัติ → เข้าได้ทุกเมนู ตรวจผลใน **ประวัติระบบ** หากต้องปิดรับชั่วคราวให้ใช้ `ADMIN_REGISTRATION_ENABLED=false` โดย Admin ที่อนุมัติแล้วเข้าสู่ระบบได้ตามเดิม
+
+บน Vercel ให้ตรวจ branch และ commit ที่ Production ใช้งานจริง ตั้งค่าใน Environment **Production** โดยใช้โดเมน HTTPS ที่ผู้สมัครเปิดเป็น `ADMIN_REGISTRATION_ORIGIN` (ไม่ใช่ URL Preview) แล้วสร้าง Deployment ใหม่เพื่อให้รับค่าใหม่ เมื่อใช้เวอร์ชันนี้ หน้า `/admin/login` จะเห็นลิงก์ **สมัครเป็นผู้ดูแล** แม้ปิดรับ หากเปิด `/admin/register` แล้วขึ้นว่าไม่เปิดรับ ให้ตรวจ Production Environment, โดเมน และ Migration ก่อนลองส่งรหัส ไม่ต้องลดการตรวจสิทธิ์เพื่อเปิดฟอร์ม
 
 ### แก้ตำแหน่งลูกศรและนำฉากออกใน Admin
 

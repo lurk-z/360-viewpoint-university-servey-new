@@ -21,7 +21,9 @@ import {
   validateTour
 } from './tour-data';
 import {
+  fitmClassrooms,
   getDefaultSupplementalMediaItemId,
+  getFitmFirstFloorRoomIds,
   getTourSupplementalMediaGroups,
   tourSupplementalMediaGroups
 } from './tour-supplemental-media';
@@ -882,8 +884,9 @@ describe('tour configuration', () => {
 
   it('offers floor 4 classroom 4-20 and a single shared panorama for labs 4-01A and 4-01B', () => {
     const group = getTourSupplementalMediaGroups('fitmFloor4Point4')[0]!;
-    const samples = group.items.filter((item) => item.floor === 4);
+    const samples = group.items;
     expect(samples).toHaveLength(2);
+    expect(samples.every((item) => item.floor === 4)).toBe(true);
     expect(samples[0]!.src).toContain('temp-faculty-floor4-4-20.jpg');
     expect(samples[0]!.title).toEqual({ th: 'ห้องเรียน 4-20 (120 ที่นั่ง)', en: 'Classroom 4-20 (120 seats)' });
     expect(samples[1]!.src).toContain('temp-faculty-floor4-4-01A.jpg');
@@ -892,7 +895,25 @@ describe('tour configuration', () => {
       expect(label).toContain('4-01B');
     }
     expect(getDefaultSupplementalMediaItemId('fitmFloor4Point4', group)).toBe(samples[0]!.id);
-    expect(getTourSupplementalMediaGroups('puangSaedRoom').map((item) => item.id)).toContain(group.id);
+  });
+
+  it('filters the classroom inventory by the current FITM floor without changing the all-floors menu', () => {
+    expect(fitmClassrooms.items.map((item) => item.floor)).toEqual([2, 2, 3, 3, 4, 4]);
+    for (const [sceneId, floor] of [['fitmFloor2Point2A', 2], ['fitmFloor3Point2', 3], ['fitmFloor4Point4', 4]] as const) {
+      const groups = getTourSupplementalMediaGroups(sceneId);
+      expect(groups).toHaveLength(1);
+      expect(groups[0]?.items.map((item) => item.floor)).toEqual([floor, floor]);
+    }
+    expect(getTourSupplementalMediaGroups('fitmInterior1')).toEqual([]);
+    expect(getTourSupplementalMediaGroups('puangSaedRoom')).toEqual([]);
+  });
+
+  it('lists active first-floor room destinations other than the current room only', () => {
+    const active = ['puangSaedRoom', 'puangKhramRoom1'] as const;
+    expect(getFitmFirstFloorRoomIds('fitmInterior1', sceneIds)).toEqual(['puangSaedRoom', 'puangKhramRoom1', 'puangKhrangRoom2']);
+    expect(getFitmFirstFloorRoomIds('puangSaedRoom', active)).toEqual(['puangKhramRoom1']);
+    expect(getFitmFirstFloorRoomIds('fitmFloor2Point2A', active)).toEqual([]);
+    expect(getFitmFirstFloorRoomIds('campusRoad1', active)).toEqual([]);
   });
 
   it('keeps sample panoramas and available dormitory plans in contextual media menus only', () => {
@@ -903,7 +924,7 @@ describe('tour configuration', () => {
     expect(panoramas).toHaveLength(19);
     expect(floorPlans).toHaveLength(13);
     expect(getTourSupplementalMediaGroups('fitmFloor3Point2').map((group) => group.id))
-      .toEqual(['fitm-sample-classrooms']);
+      .toEqual(['fitm-sample-classrooms-floor-3']);
     expect(getDefaultSupplementalMediaItemId(
       'fitmFloor3Point2',
       getTourSupplementalMediaGroups('fitmFloor3Point2')[0]!
@@ -911,7 +932,7 @@ describe('tour configuration', () => {
     expect(getTourSupplementalMediaGroups('femaleDormitory2').map((group) => group.id))
       .toEqual(['female-dormitory-2-sample-rooms', 'female-dormitory-2-floor-plans']);
     expect(getTourSupplementalMediaGroups('fitmInterior7').map((group) => group.id))
-      .toEqual(['fitm-sample-classrooms', 'fitm-coworking-sample-rooms']);
+      .toEqual(['fitm-coworking-sample-rooms']);
     expect(getTourSupplementalMediaGroups('fitmCoworkingSpace2').map((group) => group.id))
       .toEqual(['fitm-coworking-sample-rooms']);
     expect(getTourSupplementalMediaGroups('maleDormitory').find((group) => group.id === 'male-dormitory-floor-plans')!.items.map((item) => item.floor))

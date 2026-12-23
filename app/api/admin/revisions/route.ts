@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { requireStaff } from '../../../../src/server/auth';
+import { requireAdmin } from '../../../../src/server/auth';
 import { listContentRevisions } from '../../../../src/server/admin-repository';
 
 export const dynamic = 'force-dynamic';
@@ -7,7 +7,7 @@ export const dynamic = 'force-dynamic';
 const kindSchema = z.enum(['faculties', 'programs', 'activities', 'hotspot_contents']);
 
 export async function GET(request: Request) {
-  await requireStaff();
+  await requireAdmin();
   const search = new URL(request.url).searchParams;
   const parsedKind = kindSchema.safeParse(search.get('kind'));
   const id = search.get('id')?.trim() ?? '';

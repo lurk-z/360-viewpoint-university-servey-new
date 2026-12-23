@@ -4,7 +4,7 @@ import type { AdminMediaOption } from './AdminImageGalleryFields';
 import { createServerSupabaseClient } from '../../lib/supabase/server';
 import { hotspotDataSchema, programDataSchema, type ContentKind } from '../../src/content';
 import { listAdminContent } from '../../src/server/admin-repository';
-import { requireStaff } from '../../src/server/auth';
+import { requireAdmin } from '../../src/server/auth';
 import { getAdminTourProject } from '../../src/server/tour-structure-repository';
 import { isTourPlaceLink } from '../../src/tour-places';
 import { hasMissingProgramRecommendationData } from '../../src/program-recommendation-data';
@@ -61,7 +61,7 @@ export default async function AdminSectionPage({
   requestedQuery
 }: AdminSectionPageProps) {
   const config = sections[section];
-  const session = await requireStaff();
+  await requireAdmin();
   const [allRows, relatedFacultyRows, relatedProgramRows, media, tourProject] = await Promise.all([
     listAdminContent(config.kind),
     config.kind === 'programs' || config.kind === 'hotspot_contents'
@@ -122,13 +122,12 @@ export default async function AdminSectionPage({
 
   return (
     <>
-      {config.kind === 'programs' && session.role === 'admin' ? (
+      {config.kind === 'programs' ? (
         <AdminProgramTagDrafting missingCount={missingProgramTagCount} />
       ) : null}
       <AdminContentEditor
         {...config}
         rows={rows}
-        role={session.role}
         faculties={faculties}
         facultyProgramStats={facultyProgramStats}
         facultyFilter={facultyFilter}

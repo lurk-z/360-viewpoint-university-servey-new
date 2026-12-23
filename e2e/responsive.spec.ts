@@ -1,7 +1,13 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { PublicContentSnapshot } from '../src/content';
-import { getMapLandmarkScenes } from '../src/tour-data';
+import { getMapLandmarkScenes, getScene } from '../src/tour-data';
 import type { TourStructureSnapshot } from '../src/tour-structure';
+import { setupTourAssetFixtures } from './fixtures/panorama';
+
+test.beforeEach(async ({ page }) => {
+  // Exercise the real layout and viewer, without relying on live storage or counting test visits.
+  await setupTourAssetFixtures(page);
+});
 
 const academicsSnapshot = {
   version: 9_001,
@@ -69,8 +75,8 @@ const executiveOfficeSnapshot = {
     sceneId: 'fitmFloor3Point2',
     title: { th: 'ห้องผู้บริหาร', en: 'Executive Office' },
     description: {
-      th: 'ข้อมูลห้องผู้บริหารสำหรับการทดสอบการเปิดปุ่ม Info',
-      en: 'Executive office content used to verify the Info interaction.'
+      th: 'ข้อมูลห้องผู้บริหารสำหรับการทดสอบการเปิดปุ่ม Info\n\n- ติดต่อสำนักงาน\n• เปิดวันจันทร์–ศุกร์',
+      en: 'Executive office content used to verify the Info interaction.\n\n- Contact the office\n• Open Monday to Friday'
     },
     reference: { label: { th: 'ข้อมูลทดสอบ', en: 'Test data' } },
     images: []
@@ -205,7 +211,14 @@ test('compact tour UI keeps the panorama clear and opens one panel at a time', a
   const chatPanel = page.locator('#tour-chat-panel');
   await expect(chatPanel).toBeVisible();
   const chatBox = await chatPanel.boundingBox();
-  expect(chatBox?.height ?? 0).toBeLessThanOrEqual((viewport?.height ?? 0) * 0.4 + 2);
+  const shortLandscape = viewport && viewport.width > viewport.height && viewport.height <= 520;
+  if (shortLandscape && headerBox && dockBox && chatBox) {
+    expect(chatBox.y).toBeGreaterThanOrEqual(headerBox.y + headerBox.height);
+    expect(chatBox.y + chatBox.height).toBeLessThanOrEqual(dockBox.y);
+    expect((await chatPanel.locator('.tour-chat__body').boundingBox())?.height ?? 0).toBeGreaterThan(80);
+  } else {
+    expect(chatBox?.height ?? 0).toBeLessThanOrEqual((viewport?.height ?? 0) * 0.4 + 2);
+  }
 
   await dockButtons.nth(3).click();
   await expect(chatPanel).toBeHidden();
@@ -230,6 +243,9 @@ test('Info hotspots open from a real mobile tap without opening after a drag', a
 
   const marker = page.locator('.info-hotspot').first();
   await expect(marker).toBeVisible({ timeout: 15_000 });
+  await expect(marker).toHaveCSS('width', '48px');
+  await expect(marker).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expect(marker.locator('.info-hotspot__glyph')).toHaveCSS('width', (viewport?.width ?? 0) <= 700 ? '24px' : '26px');
   const markerBox = await marker.boundingBox();
   expect(markerBox).not.toBeNull();
   await page.touchscreen.tap(
@@ -286,9 +302,15 @@ test('executive office Info and downstairs arrow work from their exact FITM scen
     expect(box).not.toBeNull();
     await page.touchscreen.tap((box?.x ?? 0) + (box?.width ?? 0) / 2, (box?.y ?? 0) + (box?.height ?? 0) / 2);
   } else {
-    await marker.click();
+    await expect(marker.locator('.info-hotspot__glyph')).toHaveCSS('width', '26px');
+    await marker.press('Enter');
   }
-  await expect(page.locator('dialog.app-dialog[open]')).toContainText(/ห้องผู้บริหาร|Executive Office/);
+  const infoDialog = page.locator('dialog.app-dialog[open]');
+  await expect(infoDialog).toContainText(/ห้องผู้บริหาร|Executive Office/);
+  await expect(infoDialog.locator('.info-description p')).toContainText(/ข้อมูลห้องผู้บริหาร|Executive office content/);
+  await expect(infoDialog.locator('.info-description').getByRole('listitem')).toHaveCount(2);
+  await expect(infoDialog.locator('.info-description').getByRole('listitem').first()).toHaveText(/ติดต่อสำนักงาน|Contact the office/);
+  await expect(infoDialog.locator('.info-description')).toHaveCSS('font-size', '18px');
   await page.keyboard.press('Escape');
 
   await page.goto('/?scene=fitmFloor3Point5', { waitUntil: 'domcontentloaded' });
@@ -300,7 +322,7 @@ test('executive office Info and downstairs arrow work from their exact FITM scen
   await expect(downstairs).toHaveAttribute('aria-label', /ลงไปยัง|Go down to/);
 });
 
-test('contextual building media opens sample panoramas and dormitory floor plans', async ({ page }) => {
+test('contextual building media follows the current FITM floor and preserves dormitory plans', async ({ page }) => {
   const startAndOpenSceneInfo = async (sceneId: string): Promise<void> => {
     await page.goto(`/?scene=${sceneId}`, { waitUntil: 'domcontentloaded' });
     const startButton = page.locator('.intro .primary-button');
@@ -312,15 +334,38 @@ test('contextual building media opens sample panoramas and dormitory floor plans
     await expect(page.locator('.scene-panel')).toBeVisible();
   };
 
-  await startAndOpenSceneInfo('fitmFloor3Point2');
-  const classroomButton = page.getByRole('button', { name: /ห้องเรียนตัวอย่าง|Sample classrooms/ });
-  await expect(classroomButton).toBeVisible();
-  await classroomButton.click();
-  const classroomDialog = page.locator('dialog.app-dialog[open]');
-  await expect(classroomDialog).toContainText(/ห้องเรียนตัวอย่าง|Sample classrooms/);
-  await expect(classroomDialog.locator('.supplemental-media__items button')).toHaveCount(6);
-  await expect(classroomDialog.locator('.supplemental-panorama__viewer')).toBeVisible();
-  await page.keyboard.press('Escape');
+  await startAndOpenSceneInfo('fitmInterior1');
+  const floorOneRooms = page.getByRole('region', { name: 'ห้องและพื้นที่ชั้น 1' });
+  await expect(floorOneRooms.getByRole('button')).toHaveCount(3);
+  await expect(page.getByRole('button', { name: /ห้องเรียนตัวอย่าง|Sample classrooms/ })).toHaveCount(0);
+  await floorOneRooms.getByRole('button', { name: 'ห้องพวงแสด', exact: true }).click();
+  await expect(page.locator('#scene-title')).toHaveText('ห้องพวงแสด');
+  await expect(floorOneRooms.getByRole('button')).toHaveCount(2);
+  await expect(floorOneRooms.getByRole('button', { name: 'ห้องพวงแสด', exact: true })).toHaveCount(0);
+
+  await startAndOpenSceneInfo('fitmFloor2Point4');
+  const sceneNavigation = page.locator('#scene-panel .scene-actions > div').first();
+  for (const [floor, nextScene] of [[2, 'fitmFloor3Point5'], [3, 'fitmFloor4Point3'], [4, null]] as const) {
+    const titleBefore = await page.locator('#scene-title').textContent();
+    const classroomName = `ห้องเรียนตัวอย่าง ชั้น ${floor}`;
+    const classroomButton = page.getByRole('button', { name: classroomName, exact: true });
+    await classroomButton.click();
+    const classroomDialog = page.getByRole('dialog', { name: classroomName });
+    const tabs = classroomDialog.getByRole('tab');
+    await expect(tabs).toHaveCount(2);
+    await expect(tabs.first()).toHaveText(floor === 4 ? /4-20/ : new RegExp(`ชั้น ${floor} ห้องที่ 1`));
+    await expect(tabs.last()).toHaveText(floor === 4 ? /4-01A.*4-01B/ : new RegExp(`ชั้น ${floor} ห้องที่ 2`));
+    await expect(classroomDialog.locator('.supplemental-panorama__viewer canvas')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(classroomDialog).toHaveCount(0);
+    await expect(classroomButton).toBeFocused();
+    await expect(page.locator('#scene-title')).toHaveText(titleBefore ?? '');
+    if (nextScene) {
+      const nextTitle = getScene(nextScene).title.th;
+      await sceneNavigation.getByRole('button', { name: nextTitle, exact: true }).click();
+      await expect(page.locator('#scene-title')).toHaveText(nextTitle);
+    }
+  }
 
   await startAndOpenSceneInfo('femaleDormitory2');
   await expect(page.getByRole('button', { name: /ห้องพักตัวอย่าง|Sample dormitory rooms/ })).toBeVisible();
@@ -350,7 +395,7 @@ test('navigation arrows show destination names and the destination menu opens a 
   await openHeaderAction(page, /Go to a place/);
   const dialog = page.locator('dialog.app-dialog[open]');
   await expect(dialog).toContainText('Go to a place');
-  await expect(dialog.locator('.destination-card')).toHaveCount(getMapLandmarkScenes().length);
+  await expect(dialog.locator('[aria-labelledby="destination-other-title"] .destination-card')).toHaveCount(getMapLandmarkScenes().length);
   await dialog.locator('#destination-search-input').fill('University Cafeteria');
   const cafeteria = dialog.locator('.destination-card[data-scene-id="universityCafeteria"]');
   await expect(cafeteria).toBeVisible();
@@ -392,6 +437,9 @@ test('AI route card starts a guided tour and highlights the real scene path', as
   await expect(guide).toBeVisible();
   await expect(guide).toContainText('University Cafeteria');
   await expect(page.locator('.leaflet-overlay-pane path[stroke="#f97316"], .mobile-map-preview polyline[stroke="#f97316"]')).toBeVisible({ timeout: 15_000 });
+  await page.locator('#persistent-tour-map').getByRole('button', { name: 'Close map', exact: true }).click();
+  await expect(page.locator('#persistent-tour-map')).toHaveCount(0);
+  await expect(guide).toBeVisible();
   await guide.getByRole('button', { name: 'Next scene' }).click();
   await expect(guide.locator('small')).toContainText(/^2 \/ /, { timeout: 60_000 });
   await guide.getByRole('button', { name: 'Cancel guided tour' }).click();
@@ -470,7 +518,7 @@ test('program details link back to the faculty and navigate only when the facult
   await expect(facultyCard.getByRole('button', { name: 'Go to the faculty in the 360 tour' })).toBeVisible();
 
   await facultyCard.getByRole('button', { name: 'View faculty details' }).click();
-  await expect(page.locator('.academics-layout')).not.toHaveClass(/has-program/);
+  await expect(academicsDialog.locator('.academics-detail')).toHaveCount(0);
   await expect(academicsDialog.getByRole('heading', { name: 'Faculty with tour scene' }).first()).toBeVisible();
 
   await academicsDialog.locator('.academics-program-list').getByRole('button', { name: /Program with tour scene/ }).click();
@@ -485,10 +533,45 @@ test('program details link back to the faculty and navigate only when the facult
   await expect(academicsDialog.getByRole('button', { name: 'Go to the faculty in the 360 tour' })).toHaveCount(0);
 });
 
-test('admin login has a responsive setup state and no public registration form', async ({ page }) => {
+test('admin login links to registration even when new requests are closed', async ({ page }) => {
   await page.goto('/admin/login', { waitUntil: 'domcontentloaded' });
   await expect(page.getByRole('heading', { name: /Admin|เข้าสู่ระบบ/ })).toBeVisible();
-  await expect(page.getByRole('link', { name: /สมัคร|register/i })).toHaveCount(0);
+  await expect(page.getByLabel('อีเมล')).toHaveCSS('font-size', '18px');
+  await expect(page.locator('.admin-login')).toHaveCSS('font-family', /Noto Sans Thai/);
+  const registerLink = page.getByRole('link', { name: 'สมัครเป็นผู้ดูแล' });
+  await expect(registerLink).toBeVisible();
+  await registerLink.click();
+  await expect(page).toHaveURL(/\/admin\/register$/);
+  await expect(page.getByRole('heading', { name: 'สมัครเป็นผู้ดูแล' })).toBeVisible();
+  await expect(page.getByText('ขณะนี้ยังไม่เปิดรับสมัครบนเว็บไซต์นี้')).toBeVisible();
+  await expect(page.locator('form')).toHaveCount(0);
+  await page.getByRole('link', { name: /กลับไปเข้าสู่ระบบ/ }).click();
+  await expect(page).toHaveURL(/\/admin\/login$/);
+});
+
+test('narrow mobile can hide the map preview and use registration with enlarged text', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'mobile', 'Uses a narrow touch viewport');
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  const start = page.getByRole('button', { name: /เริ่มเยี่ยมชม|Start the tour/ });
+  await expect(start).toBeEnabled({ timeout: 60_000 });
+  await start.click();
+  const map = page.locator('#persistent-tour-map');
+  await expect(map).toHaveClass(/is-preview/);
+  await map.getByRole('button', { name: /^(ปิดแผนที่|Close map)$/ }).click();
+  await expect(map).toHaveCount(0);
+  const mapToggle = page.locator('.compact-tour-dock').getByRole('button', { name: /^(แผนที่|Map)$/ });
+  await expect(mapToggle).toBeFocused();
+  await mapToggle.click();
+  await expect(map).toHaveClass(/is-panel/);
+
+  await page.goto('/admin/login', { waitUntil: 'domcontentloaded' });
+  await page.addStyleTag({ content: 'html { font-size: 225% !important }' });
+  await expect(page.getByRole('link', { name: 'สมัครเป็นผู้ดูแล' })).toBeVisible();
+  const card = page.locator('.admin-login__card');
+  expect(await card.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
+  await page.getByRole('link', { name: 'สมัครเป็นผู้ดูแล' }).click();
+  await expect(page.getByRole('heading', { name: 'สมัครเป็นผู้ดูแล' })).toBeVisible();
 });
 
 test('map follows the virtual visitor, fills its panel, and expands without a white border', async ({ page }) => {
@@ -503,6 +586,10 @@ test('map follows the virtual visitor, fills its panel, and expands without a wh
   const mapBox = await mapPanel.boundingBox();
   const viewport = page.viewportSize();
   const compactUi = (viewport?.width ?? 0) <= 1024;
+  const closeMap = mapPanel.getByRole('button', { name: /^(ปิดแผนที่|Close map)$/ });
+  const mapToggle = compactUi
+    ? page.locator('.compact-tour-dock').getByRole('button', { name: /^(แผนที่|Map)$/ })
+    : page.locator('.control-rail').getByRole('button', { name: /^(เปิดแผนที่|Open map|ปิดแผนที่|Close map)$/ });
   if (compactUi) {
     await expect(mapPanel).toHaveClass(/is-preview/);
     await expect(mapPanel.locator('.mobile-map-preview__marker')).toBeVisible();
@@ -515,6 +602,11 @@ test('map follows the virtual visitor, fills its panel, and expands without a wh
   } else {
     expect(mapBox?.width ?? 0).toBeGreaterThanOrEqual(360);
   }
+  await closeMap.click();
+  await expect(mapPanel).toHaveCount(0);
+  await expect(mapToggle).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(mapPanel).toHaveClass(/is-panel/);
   await expect(page.locator('.tour-map-user__dot')).toBeVisible({ timeout: 15_000 });
   await expect(page.locator('.tour-map-user__direction')).toHaveCount(0);
   await expect(page.locator('.tour-map-landmark-marker')).toHaveCount(getMapLandmarkScenes().length);
@@ -529,6 +621,11 @@ test('map follows the virtual visitor, fills its panel, and expands without a wh
   expect(expandedBox?.height ?? 0).toBeGreaterThan((viewport?.height ?? 0) * 0.7);
   await page.keyboard.press('Escape');
   await expect(mapPanel).not.toHaveClass(/is-expanded/);
+  await page.getByRole('button', { name: /ตัวเลือกแผนที่เพิ่มเติม|More map options/ }).click();
+  await page.getByRole('button', { name: /ขยายแผนที่|Expand map/ }).click();
+  await expect(mapPanel).toHaveClass(/is-expanded/);
+  await closeMap.click();
+  await expect(mapPanel).toHaveCount(0);
 
   await openHeaderAction(page, /กิจกรรม|Activities/);
   await expect(page.getByRole('heading', { name: /กิจกรรมภายในมหาวิทยาลัย|University activities/ })).toBeVisible();

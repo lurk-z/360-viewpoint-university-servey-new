@@ -7,7 +7,9 @@ export async function refreshSupabaseSession(request: NextRequest): Promise<Next
   if (!config) return NextResponse.next({ request });
 
   let response = NextResponse.next({ request });
+  const scheme = request.headers.get('x-forwarded-proto')?.split(',')[0]?.trim();
   const supabase = createServerClient(config.url, config.publishableKey, {
+    cookieOptions: { secure: (scheme ?? request.nextUrl.protocol.replace(':', '')) === 'https' },
     cookies: {
       getAll: () => request.cookies.getAll(),
       setAll: (cookiesToSet) => {
@@ -22,17 +24,23 @@ export async function refreshSupabaseSession(request: NextRequest): Promise<Next
 
   const { data } = await supabase.auth.getClaims();
   const isLogin = request.nextUrl.pathname === '/admin/login';
-  if (!data?.claims?.sub && !isLogin) {
+  const publicAuthPage = isLogin || request.nextUrl.pathname === '/admin/register';
+  if (!data?.claims?.sub && !publicAuthPage) {
     const loginUrl = request.nextUrl.clone();
     loginUrl.pathname = '/admin/login';
+    loginUrl.search = '';
     loginUrl.searchParams.set('next', request.nextUrl.pathname);
-    return NextResponse.redirect(loginUrl);
+    const redirect = NextResponse.redirect(loginUrl, request.method === 'POST' ? 303 : 307);
+    for (const cookie of response.cookies.getAll()) redirect.cookies.set(cookie);
+    return redirect;
   }
-  if (data?.claims?.sub && isLogin) {
+  if (data?.claims?.sub && isLogin && request.method === 'GET') {
     const adminUrl = request.nextUrl.clone();
     adminUrl.pathname = '/admin';
     adminUrl.search = '';
-    return NextResponse.redirect(adminUrl);
+    const redirect = NextResponse.redirect(adminUrl);
+    for (const cookie of response.cookies.getAll()) redirect.cookies.set(cookie);
+    return redirect;
   }
   return response;
 }

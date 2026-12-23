@@ -8,6 +8,7 @@ import {
   getScene,
   localize,
   activateTourStructure,
+  sceneIds as activeTourSceneIds,
   tourMap,
   tourScenes,
   type InfoHotspot,
@@ -33,6 +34,7 @@ import { useTourStructure } from './useTourStructure';
 import {
   fitmClassrooms,
   getDefaultSupplementalMediaItemId,
+  getFitmFirstFloorRoomIds,
   getTourSupplementalMediaGroups,
   type TourSupplementalMediaGroup
 } from '../src/tour-supplemental-media';
@@ -134,6 +136,9 @@ export default function TourApp({ initialTourStructure, initialSceneId, lockTour
     chatMounted,
     headerMenuOpen,
     mapExpanded,
+    mapHidden,
+    openMap,
+    closeMap,
     setCompactOverlay,
     toggleCompactOverlay: toggleOverlay,
     setDesktopChatOpen,
@@ -146,6 +151,8 @@ export default function TourApp({ initialTourStructure, initialSceneId, lockTour
   const supplementalMediaTriggerRef = useRef<HTMLElement | null>(null);
   const headerMenuRef = useRef<HTMLDivElement>(null);
   const headerMenuButtonRef = useRef<HTMLButtonElement>(null);
+  const desktopMapButtonRef = useRef<HTMLButtonElement>(null);
+  const compactMapButtonRef = useRef<HTMLButtonElement>(null);
 
   const requestedInitialSceneId = initialSceneId && tourScenes.some((item) => item.id === initialSceneId)
     ? initialSceneId
@@ -223,6 +230,7 @@ export default function TourApp({ initialTourStructure, initialSceneId, lockTour
     : compactTourUi
       ? compactOverlay === 'map' ? 'panel' : 'preview'
       : 'panel';
+  const mapControlOpen = !mapHidden && mapMode !== 'preview';
 
   useEffect(() => {
     document.documentElement.lang = locale;
@@ -298,6 +306,15 @@ export default function TourApp({ initialTourStructure, initialSceneId, lockTour
     return () => window.removeEventListener('keydown', closeExpandedMap);
   }, [mapExpanded]);
 
+  useEffect(() => {
+    if (!mapHidden) return;
+    // Restore focus after the map (including Leaflet's focused controls) has unmounted.
+    const frame = requestAnimationFrame(() => {
+      (compactTourUi ? compactMapButtonRef : desktopMapButtonRef).current?.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [compactTourUi, mapHidden]);
+
   const navigate = async (sceneId: SceneId): Promise<void> => {
     if (!tourScenes.some((item) => item.id === sceneId)) return;
     if (sceneId === activeSceneId) {
@@ -321,6 +338,11 @@ export default function TourApp({ initialTourStructure, initialSceneId, lockTour
     setMapExpanded(false);
     developmentArrow.closeTool();
     toggleOverlay(overlay);
+  };
+
+  const showMap = (expanded = false): void => {
+    developmentArrow.closeTool();
+    openMap(expanded);
   };
 
   const openDevelopmentArrowTool = (): void => {
@@ -421,7 +443,8 @@ export default function TourApp({ initialTourStructure, initialSceneId, lockTour
 
   const handleStart = (): void => {
     setIntroOpen(false);
-    window.setTimeout(() => viewerRef.current?.focus(), 320);
+    // Move focus during the start action so it cannot override a later map or menu action.
+    viewerRef.current?.focus();
   };
 
   return (
@@ -475,13 +498,19 @@ export default function TourApp({ initialTourStructure, initialSceneId, lockTour
           />
           <div className="viewer-vignette" aria-hidden="true" />
 
-          <aside
+          {!mapHidden ? <aside
+            id="persistent-tour-map"
             className={`persistent-tour-map is-${mapMode}${mapExpanded ? ' is-expanded' : ''}${compactMapHidden ? ' is-compact-hidden' : ''}`}
             aria-labelledby="persistent-map-title"
             aria-hidden={compactMapHidden || undefined}
             inert={compactMapHidden ? true : undefined}
           >
             <h2 id="persistent-map-title" className="tour-map-title">{message(locale, 'mapTitle')}</h2>
+            {!introOpen && !compactMapHidden ? (
+              <button className="tour-map-close" type="button" aria-label={message(locale, 'closeMap')} title={message(locale, 'closeMap')} onClick={closeMap}>
+                <Icon><path d="m6 6 12 12M18 6 6 18" /></Icon>
+              </button>
+            ) : null}
             {ready && mapMode !== 'preview' ? (
               <TourMap
                 locale={locale}
@@ -500,12 +529,12 @@ export default function TourApp({ initialTourStructure, initialSceneId, lockTour
                 className="map-preview-trigger"
                 type="button"
                 aria-label={message(locale, 'openMapPanel')}
-                onClick={() => toggleCompactOverlay('map')}
+                onClick={() => showMap()}
               >
                 <span className="sr-only">{message(locale, 'openMapPanel')}</span>
               </button>
             ) : null}
-          </aside>
+          </aside> : null}
 
           <TourScenePanel
             scene={scene}
@@ -519,6 +548,7 @@ export default function TourApp({ initialTourStructure, initialSceneId, lockTour
             content={content}
             infoHotspots={sceneInfoHotspots}
             supplementalMediaGroups={sceneSupplementalMediaGroups}
+            fitmFirstFloorRoomIds={getFitmFirstFloorRoomIds(scene.id, activeTourSceneIds)}
             faculty={sceneFaculty}
             onToggleCompactInfo={() => toggleCompactOverlay('info')}
             onClose={closeScenePanel}
@@ -541,10 +571,15 @@ export default function TourApp({ initialTourStructure, initialSceneId, lockTour
             compactOverlay={compactOverlay}
             introOpen={introOpen}
             chatOpen={chatOpen}
+            mapControlOpen={mapControlOpen}
+            mapHidden={mapHidden}
+            compactMapButtonRef={compactMapButtonRef}
+            desktopMapButtonRef={desktopMapButtonRef}
             developmentArrowTool={developmentArrowTool}
             viewer={viewerRef.current}
             onSceneInfoVisibleChange={setSceneInfoVisible}
             onToggleCompactOverlay={toggleCompactOverlay}
+            onToggleMap={() => mapControlOpen ? closeMap() : showMap()}
             onOpenDevelopmentArrowTool={openDevelopmentArrowTool}
           />
 
@@ -645,7 +680,7 @@ export default function TourApp({ initialTourStructure, initialSceneId, lockTour
               onOpenFaculty={() => {
                 if (guidedDestinationFaculty) openAcademics(guidedDestinationFaculty.id);
               }}
-              onOpenMap={() => setMapExpanded(true)}
+              onOpenMap={() => showMap(true)}
               onCancel={cancelGuidedTour}
             />
           ) : null}
@@ -674,6 +709,7 @@ export default function TourApp({ initialTourStructure, initialSceneId, lockTour
 
       {dialog === 'academics' ? (
         <FacultyProgramsDialog
+          key={`${academicSelection.facultyId ?? ''}:${academicSelection.programId ?? ''}`}
           open
           locale={locale}
           content={content}

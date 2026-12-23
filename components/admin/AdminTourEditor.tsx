@@ -50,7 +50,6 @@ export default function AdminTourEditor({
   infoContentStatuses,
   draftVersion,
   publishedVersion,
-  role,
   revisions,
   initialAssets
 }: {
@@ -59,7 +58,6 @@ export default function AdminTourEditor({
   readonly infoContentStatuses: Readonly<Record<string, AdminTourInfoContentStatus>>;
   readonly draftVersion: number;
   readonly publishedVersion: number | null;
-  readonly role: 'admin' | 'editor';
   readonly revisions: readonly AdminTourRevision[];
   readonly initialAssets: readonly AdminTourAsset[];
 }) {
@@ -153,7 +151,7 @@ export default function AdminTourEditor({
     setReferenceAction(undefined);
   };
   const deleteScene = (): void => {
-    if (role !== 'admin' || scene.id === data.startSceneId) return;
+    if (scene.id === data.startSceneId) return;
     if (incoming.length) { setReferenceAction('delete'); return; }
     if (!window.confirm(`ลบฉาก “${scene.title.th}” ออกจากฉบับร่างหรือไม่? ไฟล์ภาพและเนื้อหา Info จะไม่ถูกลบ และเว็บจริงจะยังไม่เปลี่ยนจนกว่าจะเผยแพร่`)) return;
     setData((current) => removeTourDraftScene(current, scene.id));
@@ -206,7 +204,7 @@ export default function AdminTourEditor({
           <button type="button" onClick={duplicateScene} disabled={saving || publishing}>คัดลอกฉาก</button>
           {!scene.archived && scene.id !== data.startSceneId && <button type="button" disabled={saving || publishing} onClick={() => setData((current) => ({ ...current, startSceneId: scene.id }))}>ตั้งเป็นฉากเริ่มต้น</button>}
           <button type="button" onClick={toggleArchive} disabled={saving || publishing || scene.id === data.startSceneId} title={scene.id === data.startSceneId ? 'เลือกฉากเริ่มต้นใหม่ก่อนนำฉากนี้ออก' : undefined}>{scene.archived ? 'คืนจากคลัง' : 'เก็บเข้าคลัง'}</button>
-          {role === 'admin' && <button type="button" className="admin-button admin-button--danger" onClick={deleteScene} disabled={saving || publishing || scene.id === data.startSceneId} title={scene.id === data.startSceneId ? 'เลือกฉากเริ่มต้นใหม่ก่อนลบฉากนี้' : undefined}>ลบฉาก</button>}
+          <button type="button" className="admin-button admin-button--danger" onClick={deleteScene} disabled={saving || publishing || scene.id === data.startSceneId} title={scene.id === data.startSceneId ? 'เลือกฉากเริ่มต้นใหม่ก่อนลบฉากนี้' : undefined}>ลบฉาก</button>
         </div>
       </header>
       {deletedSceneTitle && <p className="admin-alert" role="status">นำฉาก “{deletedSceneTitle}” ออกจากรายการแล้ว กด “บันทึกฉบับร่าง” เพื่อเก็บการเปลี่ยนแปลง</p>}
@@ -221,7 +219,6 @@ export default function AdminTourEditor({
           data={data}
           scene={scene}
           assets={assets}
-          role={role}
           assetStatus={assetStatus}
           setAssets={setAssets}
           setAssetStatus={setAssetStatus}
@@ -249,7 +246,6 @@ export default function AdminTourEditor({
         issues={issues}
         draftVersion={edit?.version ?? draftVersion}
         publishedVersion={publishedVersion}
-        role={role}
         saveAction={saveAction}
         saveState={saveState}
         saving={saving}
@@ -266,7 +262,7 @@ export default function AdminTourEditor({
           router.refresh();
         }}
       />
-      <AdminTourRevisions revisions={revisions} role={role} draftVersion={draftVersion} disabled={dirty || saving || publishing} />
+      <AdminTourRevisions revisions={revisions} draftVersion={draftVersion} disabled={dirty || saving || publishing} />
     </section>
   </div>;
 }
