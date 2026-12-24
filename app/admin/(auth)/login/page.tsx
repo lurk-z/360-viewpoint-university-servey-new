@@ -4,7 +4,7 @@ import { loginAction } from '../../actions/auth';
 export const dynamic = 'force-dynamic';
 
 export default async function AdminLoginPage({ searchParams }: {
-  readonly searchParams: Promise<{ error?: string; next?: string }>;
+  readonly searchParams: Promise<{ error?: string; next?: string; notice?: string }>;
 }) {
   const query = await searchParams;
   const configured = isSupabaseConfigured();
@@ -28,12 +28,15 @@ export default async function AdminLoginPage({ searchParams }: {
           </div>
         ) : null}
         {error ? <p className="admin-form-error" role="alert">{error}</p> : null}
+        {query.notice === 'password-updated' && <p className="admin-auth-note" role="status">บันทึกรหัสผ่านใหม่แล้ว กรุณาเข้าสู่ระบบอีกครั้ง</p>}
+        {query.notice === 'password-session-warning' && <p className="admin-form-error" role="alert">บันทึกรหัสผ่านใหม่แล้ว แต่ตรวจการสิ้นสุดเซสชันเดิมไม่สำเร็จ กรุณาออกจากระบบบนอุปกรณ์ที่ใช้งานอยู่ แล้วเข้าสู่ระบบใหม่</p>}
         <form action={loginAction} className="admin-login__form">
           <input type="hidden" name="next" value={query.next ?? '/admin'} />
           <label htmlFor="admin-email"><span>อีเมล</span><input id="admin-email" type="email" name="email" autoComplete="username" required disabled={!configured} suppressHydrationWarning /></label>
           <label htmlFor="admin-password"><span>รหัสผ่าน</span><input id="admin-password" type="password" name="password" autoComplete="current-password" required disabled={!configured} suppressHydrationWarning /></label>
           <button type="submit" disabled={!configured} suppressHydrationWarning>เข้าสู่ระบบ</button>
         </form>
+        <a href="/admin/forgot-password">ลืมรหัสผ่าน</a>
         <a className="admin-register-link" href="/admin/register">สมัครเป็นผู้ดูแล</a>
         <a href="/">← กลับไปหน้าทัวร์</a>
       </section>

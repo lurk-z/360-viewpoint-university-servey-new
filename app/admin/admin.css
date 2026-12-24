@@ -429,6 +429,12 @@
 .admin-user-list article > div { display: grid; min-width: 0; gap: 3px; overflow-wrap: anywhere; }
 .admin-user-list span { color: var(--admin-muted); font-size: .72rem; }
 .admin-user-list form { display: flex; flex-wrap: wrap; gap: 8px; }
+.admin-user-list article > .admin-account-operations { gap: 8px; }
+.admin-account-delete { min-width: 0; border: 1px solid var(--admin-line); border-radius: 9px; padding: 7px 10px; }
+.admin-account-delete summary { cursor: pointer; color: var(--admin-muted); }
+.admin-user-list .admin-account-delete form { display: grid; grid-template-columns: minmax(0, 1fr); margin-top: 8px; }
+.admin-account-delete label { display: grid; gap: 4px; min-width: 0; }
+.admin-account-delete input { min-width: 0; width: 100%; }
 
 .admin-loading__toolbar,
 .admin-loading__cards > div {

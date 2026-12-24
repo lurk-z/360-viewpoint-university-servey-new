@@ -151,6 +151,7 @@ Migration ต้องรันตามลำดับใน Supabase SQL Edito
 5. `202612010001_service_role_data_api_grants.sql`
 6. `202612230001_admin_access_requests.sql`
 7. [`202612240001_content_media_names.sql`](supabase/migrations/202612240001_content_media_names.sql) — เก็บชื่อไฟล์เดิมและชื่อแสดงผลของรูปใน Media โดยไม่เปลี่ยน URL เดิม
+8. [`202612240002_admin_account_management.sql`](supabase/migrations/202612240002_admin_account_management.sql) — ถอนและคืนสิทธิ์ Admin รวมถึงลบบัญชีถาวรโดยคงเนื้อหาและประวัติ
 
 หลัง Migration ลำดับที่ 4 ให้เปิด `/admin/system` แล้วกด “นำโครงสร้างเริ่มต้นเข้า Visual Tour Editor” หนึ่งครั้ง ระบบเป็น idempotent และไม่เขียนทับโครงการที่มีอยู่แล้ว
 
@@ -166,6 +167,12 @@ Migration ต้องรันตามลำดับใน Supabase SQL Edito
 4. ทดสอบบน Staging ด้วย Gmail หรืออีเมลมหาวิทยาลัยที่ควบคุมเอง: รับรหัส → ยืนยัน → เห็นสถานะรอ → ไม่เข้า Admin หรืออัปโหลดไฟล์ได้ → Admin อนุมัติ → เข้าได้ทุกเมนู ตรวจผลใน **ประวัติระบบ** หากต้องปิดรับชั่วคราวให้ใช้ `ADMIN_REGISTRATION_ENABLED=false` โดย Admin ที่อนุมัติแล้วเข้าสู่ระบบได้ตามเดิม
 
 บน Vercel ให้ตรวจ branch และ commit ที่ Production ใช้งานจริง ตั้งค่าใน Environment **Production** โดยใช้โดเมน HTTPS ที่ผู้สมัครเปิดเป็น `ADMIN_REGISTRATION_ORIGIN` (ไม่ใช่ URL Preview) แล้วสร้าง Deployment ใหม่เพื่อให้รับค่าใหม่ เมื่อใช้เวอร์ชันนี้ หน้า `/admin/login` จะเห็นลิงก์ **สมัครเป็นผู้ดูแล** แม้ปิดรับ หากเปิด `/admin/register` แล้วขึ้นว่าไม่เปิดรับ ให้ตรวจ Production Environment, โดเมน และ Migration ก่อนลองส่งรหัส ไม่ต้องลดการตรวจสิทธิ์เพื่อเปิดฟอร์ม
+
+### กู้รหัสผ่านและจัดการบัญชี
+
+- ใน Supabase Authentication → Email Templates → **Reset password** ใช้รหัส `{{ .Token }}` ในเนื้อหา เช่น `<p>รหัสกู้รหัสผ่าน: {{ .Token }}</p>` แล้วให้ผู้ใช้กรอกรหัสใน `/admin/forgot-password` ไม่ต้องแก้เทมเพลต **Confirm signup** เดิม ตรวจ SMTP และทดสอบอีเมลที่ควบคุมเองใน Staging ก่อนใช้จริง
+- ใช้ `ADMIN_REGISTRATION_ORIGIN` เป็นโดเมนที่อนุญาตสำหรับกู้รหัส เปลี่ยนรหัส และจัดการบัญชีด้วย การปิด `ADMIN_REGISTRATION_ENABLED` ปิดเฉพาะการสมัครและยื่นคำขอใหม่ ไม่ปิดการกู้รหัสหรือการอนุมัติคำขอที่มีอยู่
+- ทดสอบ Migration ลำดับที่ 8 ในฐานแยกก่อนเปิดจัดการบัญชี การลบถาวรทำได้กับบัญชีใน CMS ที่ไม่มีสิทธิ์ Admin และไม่ได้เป็นเจ้าของไฟล์หรือ bucket ใน Supabase Storage เท่านั้น ระบบตรวจสิทธิ์ รหัสผ่านผู้ดำเนินการและอีเมลเป้าหมายก่อนลบ โดยไม่ย้ายหรือลบรูป
 
 ### แก้ตำแหน่งลูกศรและนำฉากออกใน Admin
 

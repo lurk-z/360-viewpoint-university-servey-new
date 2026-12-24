@@ -32,6 +32,7 @@ export default async function ProtectedAdminLayout({ children }: { readonly chil
         <footer>
           <span>{session.displayName || session.email}</span>
           <strong>Admin</strong>
+          <a href="/admin/change-password">เปลี่ยนรหัสผ่าน</a>
           <form action={logoutAction}><button type="submit">ออกจากระบบ</button></form>
           <a href="/?preview=admin" target="_blank">เปิดหน้าทัวร์แบบสด ↗</a>
         </footer>

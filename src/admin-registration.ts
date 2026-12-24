@@ -28,7 +28,7 @@ export function safeAdminRedirect(value: string): string {
   try {
     const url = new URL(value, 'https://admin.local');
     if (url.origin !== 'https://admin.local' || (url.pathname !== '/admin' && !url.pathname.startsWith('/admin/'))) return '/admin';
-    if (['/admin/login', '/admin/register', '/admin/account'].includes(url.pathname.replace(/\/$/, ''))) return '/admin';
+    if (['/admin/login', '/admin/register', '/admin/account', '/admin/forgot-password'].includes(url.pathname.replace(/\/$/, ''))) return '/admin';
     return url.pathname + url.search;
   } catch {
     return '/admin';
@@ -36,12 +36,17 @@ export function safeAdminRedirect(value: string): string {
 }
 
 export const ADMIN_ACCESS_MIGRATION = '202612230001';
+export const ADMIN_ACCOUNT_MANAGEMENT_MIGRATION = '202612240002';
+
+export function isAdminAccessStatus(value: unknown): value is AdminAccessRequest['status'] {
+  return value === 'pending' || value === 'approved' || value === 'rejected' || value === 'revoked';
+}
 
 export interface AdminAccessRequest {
   readonly userId: string;
   readonly email: string;
   readonly displayName: string;
-  readonly status: 'pending' | 'approved' | 'rejected';
+  readonly status: 'pending' | 'approved' | 'rejected' | 'revoked';
   readonly createdAt: string;
   readonly decidedAt: string | null;
 }

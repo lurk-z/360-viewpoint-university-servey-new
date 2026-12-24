@@ -24,7 +24,7 @@ export async function refreshSupabaseSession(request: NextRequest): Promise<Next
 
   const { data } = await supabase.auth.getClaims();
   const isLogin = request.nextUrl.pathname === '/admin/login';
-  const publicAuthPage = isLogin || request.nextUrl.pathname === '/admin/register';
+  const publicAuthPage = isLogin || request.nextUrl.pathname === '/admin/register' || request.nextUrl.pathname === '/admin/forgot-password';
   if (!data?.claims?.sub && !publicAuthPage) {
     const loginUrl = request.nextUrl.clone();
     loginUrl.pathname = '/admin/login';
@@ -34,7 +34,10 @@ export async function refreshSupabaseSession(request: NextRequest): Promise<Next
     for (const cookie of response.cookies.getAll()) redirect.cookies.set(cookie);
     return redirect;
   }
-  if (data?.claims?.sub && isLogin && request.method === 'GET') {
+  if (data?.claims?.sub && isLogin && request.method === 'GET' && !request.nextUrl.searchParams.has('notice')) {
+    // A deleted identity's previously-issued token must not redirect in a loop from the login page.
+    const { data: current, error } = await supabase.auth.getUser();
+    if (error || !current.user) return response;
     const adminUrl = request.nextUrl.clone();
     adminUrl.pathname = '/admin';
     adminUrl.search = '';

@@ -91,7 +91,7 @@ export async function requestAdminAccessAction(_previous: AdminActionState, form
     const { data, error } = await supabase.auth.getUser();
     if (error || !data.user?.email_confirmed_at) return { status: 'error', message: 'กรุณาเข้าสู่ระบบและยืนยันอีเมลก่อนส่งคำขอ' };
     const status = await submitAdminAccessRequest(data.user.id, name.data);
-    if (status !== 'pending' && status !== 'approved' && status !== 'rejected') {
+    if (status !== 'pending' && status !== 'approved' && status !== 'rejected' && status !== 'revoked') {
       return { status: 'error', message: 'บัญชียังส่งคำขอไม่ได้ กรุณาตรวจสอบการยืนยันอีเมล' };
     }
     approved = status === 'approved';

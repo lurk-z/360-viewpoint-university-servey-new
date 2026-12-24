@@ -4,22 +4,34 @@ import { cache } from 'react';
 import { headers } from 'next/headers';
 import { createAdminSupabaseClient } from '../../lib/supabase/admin';
 import { isSupabaseConfigured } from '../../lib/supabase/env';
-import { ADMIN_ACCESS_MIGRATION, isRegistrationOrigin, parseRegistrationOrigin, type AdminAccessRequest } from '../admin-registration';
+import { ADMIN_ACCESS_MIGRATION, ADMIN_ACCOUNT_MANAGEMENT_MIGRATION, isAdminAccessStatus, isRegistrationOrigin, parseRegistrationOrigin, type AdminAccessRequest } from '../admin-registration';
 
-const migrationReady = cache(async (): Promise<boolean> => {
+const migrationReady = cache(async (version: string): Promise<boolean> => {
   try {
     const { data, error } = await createAdminSupabaseClient().from('app_schema_versions')
-      .select('version').eq('version', ADMIN_ACCESS_MIGRATION).maybeSingle();
-    return !error && data?.version === ADMIN_ACCESS_MIGRATION;
+      .select('version').eq('version', version).maybeSingle();
+    return !error && data?.version === version;
   } catch {
     return false;
   }
 });
 
-export async function isAdminRegistrationAvailable(post = false): Promise<boolean> {
-  if (process.env.ADMIN_REGISTRATION_ENABLED !== 'true' || !isSupabaseConfigured()) return false;
+export async function isAdminAuthOriginAllowed(post = false): Promise<boolean> {
+  if (!isSupabaseConfigured()) return false;
   const origin = parseRegistrationOrigin(process.env.ADMIN_REGISTRATION_ORIGIN, process.env.NODE_ENV === 'development');
-  return origin !== null && isRegistrationOrigin(await headers(), origin, post) && await migrationReady();
+  return origin !== null && isRegistrationOrigin(await headers(), origin, post);
+}
+
+export async function isAdminRequestManagementAvailable(post = false): Promise<boolean> {
+  return await isAdminAuthOriginAllowed(post) && await migrationReady(ADMIN_ACCESS_MIGRATION);
+}
+
+export async function isAdminAccountManagementAvailable(post = false): Promise<boolean> {
+  return await isAdminAuthOriginAllowed(post) && await migrationReady(ADMIN_ACCOUNT_MANAGEMENT_MIGRATION);
+}
+
+export async function isAdminRegistrationAvailable(post = false): Promise<boolean> {
+  return process.env.ADMIN_REGISTRATION_ENABLED === 'true' && await isAdminRequestManagementAvailable(post);
 }
 
 export async function submitAdminAccessRequest(userId: string, displayName: string): Promise<string> {
@@ -34,5 +46,5 @@ export async function getOwnAdminAccessStatus(userId: string): Promise<AdminAcce
   const { data, error } = await createAdminSupabaseClient().from('admin_access_requests')
     .select('status').eq('user_id', userId).maybeSingle();
   if (error) throw new Error('Unable to load access request');
-  return data?.status === 'pending' || data?.status === 'approved' || data?.status === 'rejected' ? data.status : null;
+  return isAdminAccessStatus(data?.status) ? data.status : null;
 }

@@ -2,11 +2,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   allowed: vi.fn(), submit: vi.fn(), signUp: vi.fn(), signOut: vi.fn(), verify: vi.fn(),
-  user: vi.fn(), resend: vi.fn(), rpc: vi.fn(), requireAdmin: vi.fn(), revalidate: vi.fn()
+  user: vi.fn(), resend: vi.fn(), rpc: vi.fn(), requireAdmin: vi.fn(), revalidate: vi.fn(), manage: vi.fn()
 }));
 vi.mock('./server/admin-access', () => ({
-  isAdminRegistrationAvailable: mocks.allowed, submitAdminAccessRequest: mocks.submit
+  isAdminRegistrationAvailable: mocks.allowed, isAdminRequestManagementAvailable: mocks.manage, submitAdminAccessRequest: mocks.submit
 }));
+vi.mock('./server/account-password', () => ({}));
 vi.mock('../lib/supabase/server', () => ({ createServerSupabaseClient: () => ({ auth: {
   signUp: mocks.signUp, signOut: mocks.signOut, verifyOtp: mocks.verify, getUser: mocks.user, resend: mocks.resend
 } }) }));
@@ -32,6 +33,7 @@ const form = (fields: Record<string, string>) => {
 beforeEach(() => {
   vi.resetAllMocks();
   mocks.allowed.mockResolvedValue(true);
+  mocks.manage.mockResolvedValue(true);
   mocks.submit.mockResolvedValue('pending');
 });
 
@@ -94,6 +96,7 @@ describe('Admin access workflow actions', () => {
     await expect(decideAdminAccessAction(idle, fields)).rejects.toThrow('Admin only');
     expect(mocks.rpc).not.toHaveBeenCalled();
     mocks.requireAdmin.mockResolvedValue({ userId: 'server-admin' });
+    mocks.allowed.mockResolvedValue(false);
     mocks.rpc.mockResolvedValueOnce({ data: 'approved', error: null });
     expect(await decideAdminAccessAction(idle, fields)).toMatchObject({ status: 'success' });
     expect(mocks.rpc).toHaveBeenCalledWith('decide_admin_access_request', {
