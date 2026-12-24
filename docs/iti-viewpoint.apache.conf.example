@@ -1,0 +1,42 @@
+# Apache 2.4 template for the Viewpoint project only. Do not enable as-is.
+# Replace @ITI_HOST@, @TLS_CHAIN_FILE@, @TLS_KEY_FILE@ and @ITI_ALLOWED_NETWORKS@.
+# Phase 1: enable only the TLS vhost. Keep the current port-80 vhost for now.
+<VirtualHost *:443>
+    ServerName @ITI_HOST@
+
+    SSLEngine on
+    SSLCertificateFile @TLS_CHAIN_FILE@
+    SSLCertificateKeyFile @TLS_KEY_FILE@
+
+    # Retain the faculty's actual access restrictions. Do not use Require all granted.
+    <Location "/">
+        Require ip @ITI_ALLOWED_NETWORKS@
+    </Location>
+
+    ProxyRequests Off
+    ProxyPreserveHost On
+    ProxyAddHeaders Off
+
+    # These values are established by the TLS vhost, not by the client.
+    RequestHeader unset Forwarded
+    RequestHeader unset X-Forwarded-For
+    RequestHeader unset X-Forwarded-Server
+    RequestHeader unset X-Forwarded-Port
+    RequestHeader set X-Forwarded-Host "@ITI_HOST@"
+    RequestHeader set X-Forwarded-Proto "https"
+
+    ProxyPass        "/" "http://127.0.0.1:8360/"
+    ProxyPassReverse "/" "http://127.0.0.1:8360/"
+</VirtualHost>
+
+# Phase 2: only after HTTPS and the form work, replace the existing Viewpoint
+# port-80 vhost with this block. Never add a duplicate for the same host.
+<VirtualHost *:80>
+    ServerName viewpoint.202.44.47.45.nip.io
+    ServerAlias @ITI_HOST@
+
+    RewriteEngine On
+    RewriteCond %{REQUEST_METHOD} !^(GET|HEAD)$
+    RewriteRule ^ - [R=403,L]
+    RewriteRule ^ https://@ITI_HOST@%{REQUEST_URI} [R=302,L]
+</VirtualHost>

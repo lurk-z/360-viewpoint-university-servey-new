@@ -18,6 +18,8 @@ vi.mock('../lib/supabase/server', () => ({ createServerSupabaseClient: async () 
 
 const user = { id: 'verified-user', email: 'example@example.test', email_confirmed_at: '2026-12-24' };
 const proof = { intent: 'reset', email: user.email, code: '123456', newPassword: 'new passphrase', confirmPassword: 'new passphrase' };
+const changeProof = { ...proof, intent: 'change', currentPassword: 'old passphrase', email: 'untrusted@example.test' };
+const requested = { email: user.email };
 const fields = (values: Record<string, string>) => {
   const form = new FormData();
   for (const [key, value] of Object.entries(values)) form.set(key, value);
@@ -63,14 +65,44 @@ describe('Admin password flows', () => {
     expect(mocks.signOut).toHaveBeenCalledWith({ scope: 'local' });
   });
 
-  it('requires the password of the verified session identity before allowing a change', async () => {
-    const change = fields({ ...proof, currentPassword: 'old passphrase', email: 'untrusted@example.test' });
-    mocks.verifyCurrent.mockResolvedValueOnce(null);
-    expect(await changeAdminPasswordAction({}, change)).toMatchObject({ error: true });
+  it('sends change codes only to the confirmed address of the signed-in account', async () => {
+    mocks.reset.mockResolvedValue({ error: null });
+    const request = fields({ intent: 'request', email: 'untrusted@example.test' });
+    mocks.getUser.mockResolvedValueOnce({ data: { user: null }, error: null });
+    expect(await changeAdminPasswordAction({}, request)).toMatchObject({ error: true });
+    expect(mocks.reset).not.toHaveBeenCalled();
+    expect(await changeAdminPasswordAction({}, request)).toMatchObject(requested);
+    expect(mocks.reset).toHaveBeenCalledExactlyOnceWith(user.email);
+    mocks.reset.mockResolvedValueOnce({ error: { code: 'over_email_send_rate_limit' } });
+    expect(await changeAdminPasswordAction(requested, request)).toMatchObject({ ...requested, error: true });
+  });
+
+  it('requires exactly six digits for both password forms', async () => {
+    for (const code of ['12345', '1234567', '12345A']) {
+      expect(await recoverAdminPasswordAction(requested, fields({ ...proof, code }))).toMatchObject({ error: true });
+      expect(await changeAdminPasswordAction(requested, fields({ ...changeProof, code }))).toMatchObject({ error: true });
+    }
+    expect(mocks.verifyOtp).not.toHaveBeenCalled();
+    expect(mocks.verifyCurrent).not.toHaveBeenCalled();
     expect(mocks.update).not.toHaveBeenCalled();
-    mocks.verifyCurrent.mockResolvedValue({ auth: { updateUser: mocks.update } });
-    await expect(changeAdminPasswordAction({}, change)).rejects.toThrow('/admin/login?notice=password-updated');
+  });
+
+  it('requires both the current password and a valid code for the signed-in identity', async () => {
+    const change = fields(changeProof);
+    expect(await changeAdminPasswordAction({}, change)).toMatchObject({ error: true });
+    mocks.verifyCurrent.mockResolvedValueOnce(null);
+    expect(await changeAdminPasswordAction(requested, change)).toMatchObject({ error: true });
+    expect(mocks.verifyOtp).not.toHaveBeenCalled();
+    mocks.verifyCurrent.mockResolvedValue({ auth: {} });
+    mocks.verifyOtp.mockResolvedValueOnce({ data: { session: null }, error: { code: 'otp_expired' } });
+    expect(await changeAdminPasswordAction(requested, change)).toMatchObject({ error: true });
+    mocks.verifyOtp.mockResolvedValueOnce({ data: { user: { ...user, id: 'different-user' }, session: {} }, error: null });
+    expect(await changeAdminPasswordAction(requested, change)).toMatchObject({ error: true });
+    expect(mocks.update).not.toHaveBeenCalled();
+    mocks.verifyOtp.mockResolvedValueOnce({ data: { user, session: {} }, error: null });
+    await expect(changeAdminPasswordAction(requested, change)).rejects.toThrow('/admin/login?notice=password-updated');
     expect(mocks.verifyCurrent).toHaveBeenLastCalledWith(user.id, user.email, 'old passphrase');
-    expect(mocks.update).toHaveBeenCalledWith({ password: proof.newPassword, current_password: 'old passphrase' });
+    expect(mocks.verifyOtp).toHaveBeenLastCalledWith({ email: user.email, token: proof.code, type: 'recovery' });
+    expect(mocks.update).toHaveBeenCalledExactlyOnceWith({ password: proof.newPassword });
   });
 });

@@ -216,7 +216,7 @@ export interface AdminSystemStatus {
   readonly uploadedPanoramas: number;
 }
 
-const REQUIRED_MIGRATIONS = ['202608070001', '202608070002', '202608240001', '202608290001', '202612230001', '202612240002'] as const;
+const REQUIRED_MIGRATIONS = ['202608070001', '202608070002', '202608240001', '202608290001', '202612230001', '202612240002', '202612240003', '202612240004'] as const;
 
 export async function getAdminSystemStatus(): Promise<AdminSystemStatus> {
   if (!isSupabaseConfigured()) {

@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { manageCmsAccountAction } from '../app/admin/actions/users';
 
-const mocks = vi.hoisted(() => ({ requireAdmin: vi.fn(), available: vi.fn(), confirm: vi.fn(), close: vi.fn(), rpc: vi.fn(), invalidate: vi.fn() }));
+const mocks = vi.hoisted(() => ({ requireAdmin: vi.fn(), available: vi.fn(), manager: vi.fn(), confirm: vi.fn(), close: vi.fn(), rpc: vi.fn(), invalidate: vi.fn() }));
 vi.mock('next/cache', () => ({ revalidatePath: mocks.invalidate }));
 vi.mock('./server/auth', () => ({ requireAdmin: mocks.requireAdmin }));
-vi.mock('./server/admin-access', () => ({ isAdminAccountManagementAvailable: mocks.available }));
+vi.mock('./server/admin-access', () => ({ isAdminAccountManagementAvailable: mocks.available, isCmsAccountManager: mocks.manager }));
 vi.mock('./server/account-password', () => ({ verifyCurrentPassword: mocks.confirm, closeAuthSession: mocks.close }));
 vi.mock('../lib/supabase/admin', () => ({ createAdminSupabaseClient: () => ({ rpc: mocks.rpc }) }));
 
@@ -22,6 +22,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   mocks.requireAdmin.mockResolvedValue({ userId: actorId, email: actorEmail });
   mocks.available.mockResolvedValue(true);
+  mocks.manager.mockResolvedValue(true);
 });
 
 describe('CMS account actions', () => {
@@ -44,6 +45,14 @@ describe('CMS account actions', () => {
     expect(mocks.rpc).toHaveBeenLastCalledWith('manage_cms_account', {
       p_actor_id: actorId, p_user_id: targetId, p_operation: 'restore', p_confirm_email: null
     });
+  });
+
+  it.each(['revoke', 'restore', 'delete'])('denies %s for an ordinary Admin before using credentials or writing', async (operation) => {
+    mocks.manager.mockResolvedValue(false);
+    expect(await manageCmsAccountAction(idle, fields(operation, { currentPassword: 'not-sent', confirmEmail: actorEmail }))).toMatchObject({ status: 'error' });
+    expect(mocks.manager).toHaveBeenCalledExactlyOnceWith(actorId);
+    expect(mocks.confirm).not.toHaveBeenCalled();
+    expect(mocks.rpc).not.toHaveBeenCalled();
   });
 
   it('requires current credentials to delete, sends no password to the RPC, and reports Storage blocks', async () => {

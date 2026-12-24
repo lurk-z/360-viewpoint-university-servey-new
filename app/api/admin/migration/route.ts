@@ -10,7 +10,9 @@ const files: Readonly<Record<string, string>> = {
   '202608240001': '202608240001_ai_rate_limits_and_metrics.sql',
   '202608290001': '202608290001_admin_workflow_and_tour_structure.sql',
   '202612230001': '202612230001_admin_access_requests.sql',
-  '202612240002': '202612240002_admin_account_management.sql'
+  '202612240002': '202612240002_admin_account_management.sql',
+  '202612240003': '202612240003_account_storage_inventory.sql',
+  '202612240004': '202612240004_admin_account_manager.sql'
 };
 
 export async function GET(request: Request) {

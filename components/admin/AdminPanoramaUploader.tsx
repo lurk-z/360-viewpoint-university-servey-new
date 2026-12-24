@@ -2,7 +2,7 @@
 
 import { useRef, useState } from 'react';
 import { createBrowserSupabaseClient } from '../../lib/supabase/client';
-import { createBrowserId } from '../../src/browser-id';
+import { prepareManagedStorageUpload } from '../../app/admin/actions/storage';
 import type { AdminTourAsset } from '../../src/server/tour-structure-repository';
 
 async function imageSize(file: File): Promise<{ width: number; height: number }> {
@@ -35,11 +35,17 @@ export default function AdminPanoramaUploader({ onUploaded }: {
       if (size.width < 4096) throw new Error('แนะนำความกว้างอย่างน้อย 4096 พิกเซล');
       const checksum = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', await file.arrayBuffer())))
         .map((part) => part.toString(16).padStart(2, '0')).join('');
-      const safeName = file.name.toLowerCase().replace(/[^a-z0-9._-]+/g, '-');
-      const storagePath = `${Date.now()}-${createBrowserId()}-${safeName}`;
+      const prepared = await prepareManagedStorageUpload({ bucket: 'tour-panoramas', fileName: file.name, mimeType: file.type, bytes: file.size, checksum });
+      if ('error' in prepared) throw new Error(prepared.error);
+      if ('existingAsset' in prepared) {
+        onUploaded(prepared.existingAsset);
+        setStatus('พบไฟล์เดิมในคลังและเลือกภาพนี้แล้ว');
+        return;
+      }
+      const storagePath = prepared.path;
       const supabase = createBrowserSupabaseClient();
-      const { error } = await supabase.storage.from('tour-panoramas').upload(storagePath, file, {
-        cacheControl: '31536000', upsert: false, contentType: file.type
+      const { error } = await supabase.storage.from('tour-panoramas').uploadToSignedUrl(storagePath, prepared.token, file, {
+        cacheControl: prepared.cacheControl, upsert: false, contentType: file.type
       });
       if (error) throw error;
       const { data: publicData } = supabase.storage.from('tour-panoramas').getPublicUrl(storagePath);

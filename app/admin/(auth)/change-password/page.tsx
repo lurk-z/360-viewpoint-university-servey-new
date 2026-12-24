@@ -12,7 +12,7 @@ export default async function AdminChangePasswordPage() {
   const [admin, available] = await Promise.all([getAdminSession(), isAdminAuthOriginAllowed()]);
   return <main className="admin-login"><section className="admin-login__card">
     <p>CONTENT MANAGEMENT SYSTEM</p><h1>เปลี่ยนรหัสผ่าน</h1>
-    <span>หลังเปลี่ยนรหัสผ่านแล้ว ให้เข้าสู่ระบบด้วยรหัสผ่านใหม่</span>
+    <span>ขอรหัส 6 หลักจากอีเมลของบัญชี แล้วกรอกพร้อมรหัสผ่านเดิมและรหัสผ่านใหม่ เมื่อเปลี่ยนสำเร็จให้เข้าสู่ระบบใหม่</span>
     {available && auth.data.user.email_confirmed_at ? <AdminChangePasswordForm /> : <p className="admin-auth-note">ไม่สามารถเปลี่ยนรหัสผ่านบนเว็บไซต์นี้ได้ กรุณาตรวจการยืนยันอีเมลหรือติดต่อผู้ดูแล</p>}
     <a href={admin ? '/admin' : '/admin/account'}>← กลับหน้าบัญชี</a>
   </section></main>;

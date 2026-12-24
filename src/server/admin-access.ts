@@ -4,7 +4,7 @@ import { cache } from 'react';
 import { headers } from 'next/headers';
 import { createAdminSupabaseClient } from '../../lib/supabase/admin';
 import { isSupabaseConfigured } from '../../lib/supabase/env';
-import { ADMIN_ACCESS_MIGRATION, ADMIN_ACCOUNT_MANAGEMENT_MIGRATION, isAdminAccessStatus, isRegistrationOrigin, parseRegistrationOrigin, type AdminAccessRequest } from '../admin-registration';
+import { ADMIN_ACCESS_MIGRATION, ADMIN_ACCOUNT_MANAGEMENT_MIGRATION, ADMIN_ACCOUNT_MANAGER_MIGRATION, isAdminAccessStatus, isRegistrationOrigin, parseRegistrationOrigin, type AdminAccessRequest } from '../admin-registration';
 
 const migrationReady = cache(async (version: string): Promise<boolean> => {
   try {
@@ -27,8 +27,16 @@ export async function isAdminRequestManagementAvailable(post = false): Promise<b
 }
 
 export async function isAdminAccountManagementAvailable(post = false): Promise<boolean> {
-  return await isAdminAuthOriginAllowed(post) && await migrationReady(ADMIN_ACCOUNT_MANAGEMENT_MIGRATION);
+  return await isAdminAuthOriginAllowed(post) && await migrationReady(ADMIN_ACCOUNT_MANAGEMENT_MIGRATION)
+    && await migrationReady(ADMIN_ACCOUNT_MANAGER_MIGRATION);
 }
+
+export const isCmsAccountManager = cache(async (userId: string): Promise<boolean> => {
+  try {
+    const { data, error } = await createAdminSupabaseClient().rpc('is_cms_account_manager', { p_user_id: userId });
+    return !error && data === true;
+  } catch { return false; }
+});
 
 export async function isAdminRegistrationAvailable(post = false): Promise<boolean> {
   return process.env.ADMIN_REGISTRATION_ENABLED === 'true' && await isAdminRequestManagementAvailable(post);

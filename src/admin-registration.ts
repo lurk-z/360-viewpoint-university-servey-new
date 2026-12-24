@@ -37,6 +37,7 @@ export function safeAdminRedirect(value: string): string {
 
 export const ADMIN_ACCESS_MIGRATION = '202612230001';
 export const ADMIN_ACCOUNT_MANAGEMENT_MIGRATION = '202612240002';
+export const ADMIN_ACCOUNT_MANAGER_MIGRATION = '202612240004';
 
 export function isAdminAccessStatus(value: unknown): value is AdminAccessRequest['status'] {
   return value === 'pending' || value === 'approved' || value === 'rejected' || value === 'revoked';

@@ -4,6 +4,7 @@ import { useActionState } from 'react';
 import { decideAdminAccessAction, manageCmsAccountAction } from '../../app/admin/actions/users';
 import type { AdminAccessRequest } from '../../src/admin-registration';
 import type { AdminActionState } from '../../src/server/admin-action-shared';
+import AdminAccountStorageReport from './AdminAccountStorageReport';
 
 const initialState: AdminActionState = { status: 'idle', message: '' };
 const labels = { pending: 'รออนุมัติ', approved: 'อนุมัติแล้ว', rejected: 'ไม่อนุมัติ', revoked: 'ถูกถอนสิทธิ์' } as const;
@@ -53,19 +54,21 @@ function AccessRequestRow({ request, canDecide, canManage }: { readonly request:
       )}
       {canManage && request.status !== 'approved' && <div className="admin-account-operations">
         {request.status === 'revoked' && <AccountOperation userId={request.userId} operation="restore" email={request.email} />}
+        <AdminAccountStorageReport userId={request.userId} />
         <AccountOperation userId={request.userId} operation="delete" email={request.email} />
       </div>}
     </article>
   );
 }
 
-export default function AdminUserManagement({ admins, requests, canDecide, canManage, currentUserId }: {
+export default function AdminUserManagement({ admins, requests, managementAvailable, accountManager, currentUserId }: {
   readonly admins: readonly { userId: string; email: string; displayName: string }[];
   readonly requests: readonly AdminAccessRequest[];
-  readonly canDecide: boolean;
-  readonly canManage: boolean;
+  readonly managementAvailable: boolean;
+  readonly accountManager: boolean;
   readonly currentUserId: string;
 }) {
+  const canManage = managementAvailable && accountManager;
   const pending = requests.filter((request) => request.status === 'pending');
   const revoked = requests.filter((request) => request.status === 'revoked');
   const decided = requests.filter((request) => request.status === 'approved' || request.status === 'rejected');
@@ -73,17 +76,21 @@ export default function AdminUserManagement({ admins, requests, canDecide, canMa
     <div className="admin-user-management">
       <section aria-labelledby="pending-admin-requests">
         <h2 id="pending-admin-requests">คำขอเป็นผู้ดูแล ({pending.length})</h2>
-        {!canDecide && <p className="admin-alert">ยังจัดการคำขอบนโดเมนนี้ไม่ได้ กรุณาตรวจ Migration และโดเมน HTTPS ที่กำหนด</p>}
-        {!canManage && <p className="admin-alert">การถอนสิทธิ์ คืนสิทธิ์ และลบบัญชียังไม่พร้อม กรุณาตรวจ Migration จัดการบัญชีในหน้าสถานะระบบ</p>}
+        {!managementAvailable ? <p className="admin-alert">ยังจัดการบัญชีบนเว็บนี้ไม่ได้ กรุณาตรวจโดเมน HTTPS และ Migration ผู้จัดการบัญชีในหน้าสถานะระบบ</p>
+          : !accountManager ? <p className="admin-auth-note">หน้านี้อ่านได้อย่างเดียว เฉพาะผู้จัดการบัญชีที่ตั้งไว้จึงจะอนุมัติ ถอนสิทธิ์ คืนสิทธิ์ หรือลบบัญชีได้</p>
+          : <p className="admin-auth-note">คุณกำลังใช้งานในฐานะผู้จัดการบัญชี</p>}
         <div className="admin-user-list">
-          {pending.length ? pending.map((request) => <AccessRequestRow key={request.userId} request={request} canDecide={canDecide} canManage={canManage && request.userId !== currentUserId} />) : <p>ไม่มีคำขอรออนุมัติ</p>}
+          {pending.length ? pending.map((request) => <AccessRequestRow key={request.userId} request={request} canDecide={canManage && request.userId !== currentUserId} canManage={canManage && request.userId !== currentUserId} />) : <p>ไม่มีคำขอรออนุมัติ</p>}
         </div>
       </section>
       <section aria-labelledby="current-admins">
         <h2 id="current-admins">บัญชี Admin</h2>
         <div className="admin-user-list">{admins.map((admin) => (
           <article key={admin.userId}><div><strong>{admin.displayName || admin.email || 'ไม่ระบุชื่อ'}</strong><span>{admin.email}</span></div>
-            {admin.userId === currentUserId ? <strong>บัญชีของคุณ</strong> : canManage && <AccountOperation userId={admin.userId} operation="revoke" email={admin.email} />}
+            {admin.userId === currentUserId ? <strong>{accountManager ? 'บัญชีผู้จัดการของคุณ' : 'บัญชีของคุณ'}</strong> : canManage && <div className="admin-account-operations">
+              <AdminAccountStorageReport userId={admin.userId} />
+              <AccountOperation userId={admin.userId} operation="revoke" email={admin.email} />
+            </div>}
           </article>
         ))}</div>
       </section>

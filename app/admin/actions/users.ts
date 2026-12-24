@@ -4,15 +4,16 @@ import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { createAdminSupabaseClient } from '../../../lib/supabase/admin';
 import { requireAdmin } from '../../../src/server/auth';
-import { isAdminAccountManagementAvailable, isAdminRequestManagementAvailable } from '../../../src/server/admin-access';
+import { isAdminAccountManagementAvailable, isCmsAccountManager } from '../../../src/server/admin-access';
 import { closeAuthSession, verifyCurrentPassword } from '../../../src/server/account-password';
 import type { AdminActionState } from '../../../src/server/admin-action-shared';
 
 export async function decideAdminAccessAction(_previousState: AdminActionState, form: FormData): Promise<AdminActionState> {
   const session = await requireAdmin();
-  if (!await isAdminRequestManagementAvailable(true)) {
+  if (!await isAdminAccountManagementAvailable(true)) {
     return { status: 'error', message: 'ยังไม่เปิดจัดการคำขอบนเว็บไซต์นี้' };
   }
+  if (!await isCmsAccountManager(session.userId)) return { status: 'error', message: 'เฉพาะผู้จัดการบัญชีเท่านั้นที่อนุมัติหรือปฏิเสธคำขอได้' };
   const request = z.object({ userId: z.uuid(), decision: z.enum(['approve', 'reject']) }).safeParse({
     userId: form.get('userId'), decision: form.get('decision')
   });
@@ -54,6 +55,7 @@ const accountFailures: Readonly<Record<string, string>> = {
 export async function manageCmsAccountAction(_previous: AdminActionState, form: FormData): Promise<AdminActionState> {
   const session = await requireAdmin();
   if (!await isAdminAccountManagementAvailable(true)) return { status: 'error', message: 'ยังไม่พร้อมจัดการบัญชี กรุณาตรวจโดเมนและ Migration' };
+  if (!await isCmsAccountManager(session.userId)) return { status: 'error', message: 'เฉพาะผู้จัดการบัญชีเท่านั้นที่ถอนสิทธิ์ คืนสิทธิ์ หรือลบบัญชีได้' };
   const request = z.object({ userId: z.uuid(), operation: z.enum(['revoke', 'restore', 'delete']) }).safeParse({
     userId: form.get('userId'), operation: form.get('operation')
   });

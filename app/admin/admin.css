@@ -435,6 +435,9 @@
 .admin-user-list .admin-account-delete form { display: grid; grid-template-columns: minmax(0, 1fr); margin-top: 8px; }
 .admin-account-delete label { display: grid; gap: 4px; min-width: 0; }
 .admin-account-delete input { min-width: 0; width: 100%; }
+.admin-account-storage-report { min-width: 0; padding: 7px 10px; border: 1px solid var(--admin-line); border-radius: 9px; }
+.admin-account-storage-report summary { cursor: pointer; }
+.admin-account-storage-report :is(code, p, li) { overflow-wrap: anywhere; }
 
 .admin-loading__toolbar,
 .admin-loading__cards > div {

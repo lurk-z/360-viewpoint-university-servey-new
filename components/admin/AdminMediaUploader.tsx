@@ -2,12 +2,12 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { recordMediaOriginalNameAction } from '../../app/admin/actions/media';
+import { completeManagedContentMediaUpload } from '../../app/admin/actions/media';
+import { prepareManagedStorageUpload } from '../../app/admin/actions/storage';
 import { createBrowserSupabaseClient } from '../../lib/supabase/client';
 import { broadcastContentUpdate } from '../../src/content-updates';
 import { CONTENT_MEDIA_BUCKET } from '../../src/content-media-names';
 import { ADMIN_ACTION_SETTLED_EVENT } from './useAdminActionRefresh';
-import { createBrowserId } from '../../src/browser-id';
 
 export default function AdminMediaUploader() {
   const router = useRouter();
@@ -22,24 +22,20 @@ export default function AdminMediaUploader() {
     setUploading(true);
     setStatus('กำลังอัปโหลด…');
     try {
-      const safeName = file.name.toLowerCase().replace(/[^a-z0-9._-]+/g, '-');
-      const path = `${Date.now()}-${createBrowserId()}-${safeName}`;
+      const prepared = await prepareManagedStorageUpload({ bucket: CONTENT_MEDIA_BUCKET, fileName: file.name, mimeType: file.type, bytes: file.size });
+      if ('error' in prepared) { setStatus(prepared.error); return; }
+      if (!('token' in prepared)) { setStatus('ไม่สามารถเตรียมอัปโหลดรูปได้'); return; }
       const supabase = createBrowserSupabaseClient();
-      const { data, error } = await supabase.storage.from(CONTENT_MEDIA_BUCKET).upload(path, file, {
-        cacheControl: '3600',
-        upsert: false
+      const { error } = await supabase.storage.from(CONTENT_MEDIA_BUCKET).uploadToSignedUrl(prepared.path, prepared.token, file, {
+        cacheControl: prepared.cacheControl, contentType: file.type, upsert: false
       });
       if (error) throw error;
-      const nameForm = new FormData();
-      nameForm.set('objectId', data.id);
-      nameForm.set('path', data.path);
-      nameForm.set('originalName', file.name);
-      const savedName = await recordMediaOriginalNameAction(nameForm).catch(() => null);
+      const savedName = await completeManagedContentMediaUpload(prepared.path, file.name, file.type, file.size).catch(() => null);
       setStatus(savedName?.status === 'success'
         ? 'อัปโหลดและบันทึกชื่อไฟล์แล้ว'
         : 'อัปโหลดสำเร็จ แต่ยังบันทึกชื่อไฟล์เดิมไม่ได้ สามารถตั้งชื่อแสดงผลภายหลังโดยไม่ต้องอัปโหลดซ้ำ');
       window.dispatchEvent(new Event(ADMIN_ACTION_SETTLED_EVENT));
-      broadcastContentUpdate({ scope: 'draft', kind: 'media', id: data.path });
+      broadcastContentUpdate({ scope: 'draft', kind: 'media', id: prepared.path });
       router.refresh();
     } catch {
       setStatus('อัปโหลดไม่สำเร็จ กรุณาตรวจสิทธิ์และการเชื่อมต่อ');

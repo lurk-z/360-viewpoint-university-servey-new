@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { deleteMediaAction, recordMediaOriginalNameAction, setMediaDisplayNameAction } from '../../app/admin/actions/media';
+import { completeManagedContentMediaUpload, deleteMediaAction, recordMediaOriginalNameAction, setMediaDisplayNameAction } from '../../app/admin/actions/media';
 
 const mocks = vi.hoisted(() => ({
   requireAdmin: vi.fn(), revalidatePath: vi.fn(), writeAdminAuditLog: vi.fn(),
@@ -37,6 +37,16 @@ beforeEach(() => {
 });
 
 describe('content media name actions', () => {
+  it('records the uploader separately and only finalizes a file with matching Storage metadata', async () => {
+    mocks.info.mockResolvedValue({ data: { id: objectId, contentType: 'image/jpeg', size: 128 }, error: null });
+    expect(await completeManagedContentMediaUpload(path, 'รูป.jpg', 'image/jpeg', 127)).toMatchObject({ status: 'error' });
+    expect(mocks.upsert).not.toHaveBeenCalled();
+    expect(mocks.writeAdminAuditLog).not.toHaveBeenCalled();
+    expect(await completeManagedContentMediaUpload(path, 'รูป.jpg', 'image/jpeg', 128)).toMatchObject({ status: 'success' });
+    expect(mocks.writeAdminAuditLog).toHaveBeenCalledWith({ actorId: 'admin-id', action: 'upload-content-media', entityKind: 'media', entityId: path });
+    expect(mocks.remove).not.toHaveBeenCalled();
+  });
+
   it('records the exact uploaded filename without replacing the alias', async () => {
     const originalName = 'ภาพ คณะ FITM รุ่น 1.JPG';
     expect(await recordMediaOriginalNameAction(input({ originalName }))).toMatchObject({ status: 'success' });

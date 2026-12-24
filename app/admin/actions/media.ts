@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { createAdminSupabaseClient } from '../../../lib/supabase/admin';
 import { CONTENT_MEDIA_BUCKET, CONTENT_MEDIA_NAME_LIMIT } from '../../../src/content-media-names';
+import { managedUploadPathSchema, managedUploadSchema } from '../../../src/managed-storage';
 import { requireAdmin } from '../../../src/server/auth';
 import { getMediaUsageIndex } from '../../../src/server/media-usage';
 import { writeAdminAuditLog } from '../../../src/server/tour-structure-repository';
@@ -61,6 +62,24 @@ export async function recordMediaOriginalNameAction(formData: FormData): Promise
     return actionSuccess('บันทึกชื่อไฟล์เดิมแล้ว');
   } catch (error) {
     return actionFailure(error, 'ไม่สามารถบันทึกชื่อไฟล์เดิมได้');
+  }
+}
+
+export async function completeManagedContentMediaUpload(path: string, originalName: string, mimeType: string, bytes: number): Promise<AdminActionState> {
+  const session = await requireAdmin();
+  try {
+    if (!managedUploadPathSchema.safeParse(path).success || !managedUploadSchema.safeParse({
+      bucket: CONTENT_MEDIA_BUCKET, fileName: originalName, mimeType, bytes
+    }).success) throw new AdminActionError('ข้อมูลรอบอัปโหลดไม่ถูกต้อง');
+    const { data, error } = await createAdminSupabaseClient().storage.from(CONTENT_MEDIA_BUCKET).info(path);
+    if (error || !data?.id || data.size !== bytes || data.contentType !== mimeType) {
+      throw new AdminActionError('ไม่พบไฟล์ที่ตรงกับชนิดและขนาดที่แจ้งไว้');
+    }
+    await writeAdminAuditLog({ actorId: session.userId, action: 'upload-content-media', entityKind: 'media', entityId: path });
+    await saveMediaName({ path, objectId: data.id }, { original_file_name: originalName });
+    return actionSuccess('บันทึกชื่อไฟล์และผู้ดำเนินการแล้ว');
+  } catch (error) {
+    return actionFailure(error, 'ยืนยันไฟล์ที่อัปโหลดไม่สำเร็จ');
   }
 }
 

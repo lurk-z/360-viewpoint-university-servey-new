@@ -1,14 +1,15 @@
 import { z } from 'zod';
 import { createAdminSupabaseClient } from '../../../../lib/supabase/admin';
 import { requireAdmin } from '../../../../src/server/auth';
+import { managedUploadPathSchema } from '../../../../src/managed-storage';
 import { writeAdminAuditLog } from '../../../../src/server/tour-structure-repository';
 
 const bodySchema = z.object({
-  storagePath: z.string().trim().min(1).max(300).refine((value) => !value.includes('..')),
+  storagePath: managedUploadPathSchema,
   publicUrl: z.url(),
   fileName: z.string().trim().min(1).max(240),
   mimeType: z.enum(['image/jpeg', 'image/webp']),
-  width: z.number().int().min(1),
+  width: z.number().int().min(4096),
   height: z.number().int().min(1),
   byteSize: z.number().int().positive().max(20 * 1024 * 1024),
   checksum: z.string().regex(/^[a-f0-9]{64}$/)
@@ -19,12 +20,18 @@ export async function POST(request: Request) {
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return Response.json({ error: 'ข้อมูลไฟล์ Panorama ไม่ถูกต้อง' }, { status: 400 });
   const admin = createAdminSupabaseClient();
-  const { data: duplicate } = await admin.from('tour_assets')
+  const bucket = admin.storage.from('tour-panoramas');
+  const publicUrl = bucket.getPublicUrl(parsed.data.storagePath).data.publicUrl;
+  const { data: object, error: infoError } = await bucket.info(parsed.data.storagePath);
+  if (parsed.data.publicUrl !== publicUrl || infoError || object.size !== parsed.data.byteSize || object.contentType !== parsed.data.mimeType) {
+    return Response.json({ error: 'ไม่พบไฟล์ Panorama ที่ตรงกับข้อมูลอัปโหลด' }, { status: 400 });
+  }
+  const { data: duplicate, error: duplicateError } = await admin.from('tour_assets')
     .select('id,public_url,file_name,width,height,byte_size,created_at')
     .eq('checksum', parsed.data.checksum)
     .maybeSingle();
+  if (duplicateError) return Response.json({ error: 'ตรวจสอบรายการ Panorama เดิมไม่สำเร็จ' }, { status: 500 });
   if (duplicate) {
-    await admin.storage.from('tour-panoramas').remove([parsed.data.storagePath]);
     return Response.json({ asset: {
       id: String(duplicate.id), publicUrl: String(duplicate.public_url), fileName: String(duplicate.file_name),
       width: Number(duplicate.width), height: Number(duplicate.height), byteSize: Number(duplicate.byte_size), createdAt: String(duplicate.created_at)
@@ -32,7 +39,7 @@ export async function POST(request: Request) {
   }
   const { data, error } = await admin.from('tour_assets').insert({
     storage_path: parsed.data.storagePath,
-    public_url: parsed.data.publicUrl,
+    public_url: publicUrl,
     file_name: parsed.data.fileName,
     mime_type: parsed.data.mimeType,
     width: parsed.data.width,

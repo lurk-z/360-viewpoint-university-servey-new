@@ -2,10 +2,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   allowed: vi.fn(), submit: vi.fn(), signUp: vi.fn(), signOut: vi.fn(), verify: vi.fn(),
-  user: vi.fn(), resend: vi.fn(), rpc: vi.fn(), requireAdmin: vi.fn(), revalidate: vi.fn(), manage: vi.fn()
+  user: vi.fn(), resend: vi.fn(), rpc: vi.fn(), requireAdmin: vi.fn(), revalidate: vi.fn(), manage: vi.fn(), manager: vi.fn()
 }));
 vi.mock('./server/admin-access', () => ({
-  isAdminRegistrationAvailable: mocks.allowed, isAdminRequestManagementAvailable: mocks.manage, submitAdminAccessRequest: mocks.submit
+  isAdminRegistrationAvailable: mocks.allowed, isAdminAccountManagementAvailable: mocks.manage,
+  isCmsAccountManager: mocks.manager, submitAdminAccessRequest: mocks.submit
 }));
 vi.mock('./server/account-password', () => ({}));
 vi.mock('../lib/supabase/server', () => ({ createServerSupabaseClient: () => ({ auth: {
@@ -34,6 +35,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   mocks.allowed.mockResolvedValue(true);
   mocks.manage.mockResolvedValue(true);
+  mocks.manager.mockResolvedValue(true);
   mocks.submit.mockResolvedValue('pending');
 });
 
@@ -90,12 +92,17 @@ describe('Admin access workflow actions', () => {
     expect(mocks.rpc).not.toHaveBeenCalled();
   });
 
-  it('only an approved Admin can approve/reject, passing the server-checked actor to the transaction', async () => {
+  it('only the account manager can approve/reject, passing the server-checked actor to the transaction', async () => {
     const fields = form({ userId: id, decision: 'approve', actorId: 'untrusted' });
     mocks.requireAdmin.mockRejectedValueOnce(new Error('Admin only'));
     await expect(decideAdminAccessAction(idle, fields)).rejects.toThrow('Admin only');
     expect(mocks.rpc).not.toHaveBeenCalled();
     mocks.requireAdmin.mockResolvedValue({ userId: 'server-admin' });
+    mocks.manager.mockResolvedValueOnce(false);
+    expect(await decideAdminAccessAction(idle, fields)).toMatchObject({ status: 'error' });
+    mocks.manager.mockResolvedValueOnce(false);
+    expect(await decideAdminAccessAction(idle, form({ userId: id, decision: 'reject' }))).toMatchObject({ status: 'error' });
+    expect(mocks.rpc).not.toHaveBeenCalled();
     mocks.allowed.mockResolvedValue(false);
     mocks.rpc.mockResolvedValueOnce({ data: 'approved', error: null });
     expect(await decideAdminAccessAction(idle, fields)).toMatchObject({ status: 'success' });
