@@ -8,6 +8,7 @@ import {
 } from '../src/content';
 
 const LIVE_REFRESH_INTERVAL_MS = 5_000;
+const INITIAL_CONTENT_TIMEOUT_MS = 1_800;
 
 function isContentSnapshot(value: unknown): value is PublicContentSnapshot {
   if (!value || typeof value !== 'object') return false;
@@ -23,7 +24,7 @@ export interface PublicContentState {
   readonly content: PublicContentSnapshot;
 }
 
-export function usePublicContent(): PublicContentState {
+export function usePublicContent(primaryReady = true): PublicContentState {
   const [content, setContent] = useState<PublicContentSnapshot>(() => createFallbackContentSnapshot());
   const [livePreview, setLivePreview] = useState(process.env.NODE_ENV === 'development');
   const versionRef = useRef(content.version);
@@ -32,9 +33,11 @@ export function usePublicContent(): PublicContentState {
   const requestControllerRef = useRef<AbortController | null>(null);
   const checkControllerRef = useRef<AbortController | null>(null);
   const mountedRef = useRef(true);
+  const requestedInitialRef = useRef(false);
 
   const refresh = useCallback((): Promise<void> => {
     if (requestRef.current) return requestRef.current;
+    requestedInitialRef.current = true;
     const controller = new AbortController();
     requestControllerRef.current = controller;
     const request = fetch('/api/content', { cache: 'no-store', priority: 'low', signal: controller.signal })
@@ -59,6 +62,8 @@ export function usePublicContent(): PublicContentState {
   }, []);
 
   const checkForUpdate = useCallback((): Promise<void> => {
+    if (!requestedInitialRef.current) return Promise.resolve();
+    if (requestRef.current) return requestRef.current;
     if (checkRequestRef.current) return checkRequestRef.current;
     const controller = new AbortController();
     checkControllerRef.current = controller;
@@ -88,9 +93,9 @@ export function usePublicContent(): PublicContentState {
 
   useEffect(() => {
     mountedRef.current = true;
-    void refresh();
     return () => {
       mountedRef.current = false;
+      requestedInitialRef.current = false;
       requestControllerRef.current?.abort();
       checkControllerRef.current?.abort();
       requestControllerRef.current = null;
@@ -98,7 +103,20 @@ export function usePublicContent(): PublicContentState {
       requestRef.current = null;
       checkRequestRef.current = null;
     };
-  }, [refresh]);
+  }, []);
+
+  useEffect(() => {
+    if (requestedInitialRef.current) return;
+    if (primaryReady) {
+      void refresh();
+      return;
+    }
+    // Keep public information available even if the initial panorama stalls or fails.
+    const timer = window.setTimeout(() => {
+      if (!requestedInitialRef.current) void refresh();
+    }, INITIAL_CONTENT_TIMEOUT_MS);
+    return () => window.clearTimeout(timer);
+  }, [primaryReady, refresh]);
 
   useEffect(() => {
     if (process.env.NODE_ENV === 'development') return;

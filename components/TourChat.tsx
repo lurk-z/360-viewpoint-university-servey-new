@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { TourPlan } from '../src/chat';
 import type { PublicContentSnapshot } from '../src/content';
 import { localize, type Locale, type SceneId } from '../src/tour-data';
@@ -57,7 +57,8 @@ export default function TourChat({
     sendSuggestedReply
   } = useTourChatController({ locale, sceneId, content, getViewYaw });
   const bodyRef = useRef<HTMLDivElement>(null);
-  const latestAssistantId = [...messages].reverse().find((item) => item.role === 'assistant' && item.intent)?.id;
+  const [showAllSuggestions, setShowAllSuggestions] = useState(false);
+  const latestAssistantId = messages.findLast((item) => item.role === 'assistant' && item.intent)?.id;
   useEffect(() => {
     if (!open) return;
     const body = bodyRef.current;
@@ -90,12 +91,6 @@ export default function TourChat({
           {messages.length === 0 ? (
             <div className="tour-chat__welcome">
               <p>{message(locale, 'aiIntro')}</p>
-              <strong>{message(locale, 'aiSuggested')}</strong>
-              <div className="tour-chat__suggestions">
-                {suggestions.map((suggestion) => (
-                  <button type="button" key={suggestion} onClick={() => void sendQuestion(suggestion)}>{suggestion}</button>
-                ))}
-              </div>
             </div>
           ) : messages.map((item) => (
             <TourChatMessage
@@ -137,6 +132,26 @@ export default function TourChat({
             </button>
           ) : null}
         </div>
+        <section className="tour-chat__quick-questions" aria-labelledby="tour-chat-suggested-label">
+          <div className="tour-chat__quick-questions-heading">
+            <strong id="tour-chat-suggested-label">{message(locale, 'aiSuggested')}</strong>
+            {suggestions.length > 2 && (
+              <button type="button" aria-expanded={showAllSuggestions} aria-controls="tour-chat-extra-questions" onClick={() => setShowAllSuggestions((value) => !value)}>
+                {message(locale, showAllSuggestions ? 'aiShowFewerQuestions' : 'aiShowMoreQuestions')}
+              </button>
+            )}
+          </div>
+          <div className="tour-chat__suggestions">
+            {suggestions.slice(0, 2).map((question) => (
+              <button type="button" key={question} disabled={loading} onClick={() => void sendQuestion(question, undefined, false, undefined, true)}>{question}</button>
+            ))}
+          </div>
+          <div id="tour-chat-extra-questions" className="tour-chat__suggestions" hidden={!showAllSuggestions}>
+            {showAllSuggestions && suggestions.slice(2).map((question) => (
+              <button type="button" key={question} disabled={loading} onClick={() => void sendQuestion(question, undefined, false, undefined, true)}>{question}</button>
+            ))}
+          </div>
+        </section>
         <TourChatComposer
           locale={locale}
           input={input}

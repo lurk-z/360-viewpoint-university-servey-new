@@ -76,7 +76,7 @@ async function cacheSceneAssets(sceneId, assets) {
     const cache = await caches.open(CACHE_NAME);
     const urls = [...new Set(assets)].filter(isSceneAsset);
     for (const url of urls) {
-      const request = new Request(url, { credentials: 'same-origin' });
+      const request = new Request(url, { credentials: 'same-origin', cache: 'force-cache' });
       if (await cache.match(request)) continue;
       const response = await fetch(request);
       if (!response.ok) throw new Error(`Unable to cache ${url}`);

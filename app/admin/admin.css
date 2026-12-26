@@ -430,6 +430,13 @@
 .admin-user-list span { color: var(--admin-muted); font-size: .72rem; }
 .admin-user-list form { display: flex; flex-wrap: wrap; gap: 8px; }
 .admin-user-list article > .admin-account-operations { gap: 8px; }
+.admin-manager-handover { margin: 8px 0 14px; padding: 12px; min-width: 0; border: 1px solid var(--admin-line); border-radius: 12px; }
+.admin-manager-handover summary { cursor: pointer; font-weight: 700; }
+.admin-manager-handover p { overflow-wrap: anywhere; }
+.admin-manager-handover__form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; max-width: 520px; margin-top: 10px; }
+.admin-manager-handover__form label { display: grid; gap: 4px; }
+.admin-manager-handover__form input, .admin-manager-handover__form select { width: 100%; min-width: 0; }
+.admin-manager-handover__form button { justify-self: start; }
 .admin-account-delete { min-width: 0; border: 1px solid var(--admin-line); border-radius: 9px; padding: 7px 10px; }
 .admin-account-delete summary { cursor: pointer; color: var(--admin-muted); }
 .admin-user-list .admin-account-delete form { display: grid; grid-template-columns: minmax(0, 1fr); margin-top: 8px; }

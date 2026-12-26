@@ -14,6 +14,12 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   devIndicators: false,
+  async headers() {
+    return [{
+      source: '/mainimages/optimized/:filename([a-z0-9-]+\\.[a-f0-9]{16}\\.webp)',
+      headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }]
+    }];
+  },
   experimental: {
     optimizePackageImports: [
       '@photo-sphere-viewer/autorotate-plugin',

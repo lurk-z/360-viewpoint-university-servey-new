@@ -3,8 +3,10 @@
 import { useActionState } from 'react';
 import { decideAdminAccessAction, manageCmsAccountAction } from '../../app/admin/actions/users';
 import type { AdminAccessRequest } from '../../src/admin-registration';
+import type { ManagerHandover } from '../../src/server/admin-access';
 import type { AdminActionState } from '../../src/server/admin-action-shared';
 import AdminAccountStorageReport from './AdminAccountStorageReport';
+import { AdminManagerHandover, type AdminHandoverCandidate } from './AdminManagerHandover';
 
 const initialState: AdminActionState = { status: 'idle', message: '' };
 const labels = { pending: 'รออนุมัติ', approved: 'อนุมัติแล้ว', rejected: 'ไม่อนุมัติ', revoked: 'ถูกถอนสิทธิ์' } as const;
@@ -43,7 +45,7 @@ function AccessRequestRow({ request, canDecide, canManage }: { readonly request:
       {request.status === 'pending' && canDecide && (
         <form action={action} onSubmit={(event) => {
           const submitter = (event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
-          if (submitter?.value === 'approve' && !window.confirm('อนุมัติให้บัญชีนี้มีสิทธิ์ Admin ทุกเมนูหรือไม่?')) event.preventDefault();
+          if (submitter?.value === 'approve' && !window.confirm('อนุมัติให้บัญชีนี้เป็น Admin สำหรับจัดการเนื้อหาและทัวร์หรือไม่?')) event.preventDefault();
         }}>
           <input type="hidden" name="userId" value={request.userId} />
           <button className="admin-button" name="decision" value="approve" disabled={pending}>อนุมัติให้เป็น Admin</button>
@@ -61,12 +63,15 @@ function AccessRequestRow({ request, canDecide, canManage }: { readonly request:
   );
 }
 
-export default function AdminUserManagement({ admins, requests, managementAvailable, accountManager, currentUserId }: {
-  readonly admins: readonly { userId: string; email: string; displayName: string }[];
+export default function AdminUserManagement({ admins, requests, managementAvailable, accountManager, currentUserId, managerId, handoverAvailable, handover }: {
+  readonly admins: readonly AdminHandoverCandidate[];
   readonly requests: readonly AdminAccessRequest[];
   readonly managementAvailable: boolean;
   readonly accountManager: boolean;
   readonly currentUserId: string;
+  readonly managerId: string | null;
+  readonly handoverAvailable: boolean;
+  readonly handover: ManagerHandover | null;
 }) {
   const canManage = managementAvailable && accountManager;
   const pending = requests.filter((request) => request.status === 'pending');
@@ -85,8 +90,10 @@ export default function AdminUserManagement({ admins, requests, managementAvaila
       </section>
       <section aria-labelledby="current-admins">
         <h2 id="current-admins">บัญชี Admin</h2>
+        {handoverAvailable && (canManage || handover) && <AdminManagerHandover admins={admins} offer={handover} currentUserId={currentUserId} />}
+        {canManage && !handoverAvailable && <p className="admin-auth-note">การส่งมอบสิทธิ์ยังไม่พร้อม กรุณาตรวจ Migration ในหน้าสถานะระบบ</p>}
         <div className="admin-user-list">{admins.map((admin) => (
-          <article key={admin.userId}><div><strong>{admin.displayName || admin.email || 'ไม่ระบุชื่อ'}</strong><span>{admin.email}</span></div>
+          <article key={admin.userId}><div><strong>{admin.displayName || admin.email || 'ไม่ระบุชื่อ'}</strong><span>{admin.email}</span>{managerId === admin.userId && <strong>ผู้จัดการบัญชี</strong>}</div>
             {admin.userId === currentUserId ? <strong>{accountManager ? 'บัญชีผู้จัดการของคุณ' : 'บัญชีของคุณ'}</strong> : canManage && <div className="admin-account-operations">
               <AdminAccountStorageReport userId={admin.userId} />
               <AccountOperation userId={admin.userId} operation="revoke" email={admin.email} />

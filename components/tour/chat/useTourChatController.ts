@@ -53,7 +53,7 @@ export default function useTourChatController({ locale, sceneId, content, getVie
   useEffect(() => () => abortControllerRef.current?.abort(), []);
 
   const buildConversationContext = (): ChatConversationContext | undefined => {
-    const assistant = [...messages].reverse().find((item) => item.role === 'assistant' && item.intent);
+    const assistant = messages.findLast((item) => item.role === 'assistant' && item.intent);
     if (!assistant) return undefined;
     const programIds = [
       ...(assistant.comparisonProgramIds ?? []),

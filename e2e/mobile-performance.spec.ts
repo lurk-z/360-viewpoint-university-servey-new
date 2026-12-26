@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { createFallbackTourStructureSnapshot } from '../src/tour-structure';
+import { useFixturePanoramaOrigin } from './fixtures/panorama';
 
 const jpeg = Buffer.from('/9j/2wBDAAoHBwgHBgoICAgLCgoLDhgQDg0NDh0VFhEYIx8lJCIfIiEmKzcvJik0KSEiMEExNDk7Pj4+JS5ESUM8SDc9Pjv/2wBDAQoLCw4NDhwQEBw7KCIoOzs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozv/wAARCACAAQADASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAb/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFgEBAQEAAAAAAAAAAAAAAAAAAAUG/8QAFBEBAAAAAAAAAAAAAAAAAAAAAP/aAAwDAQACEQMRAD8AnwFZmgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH/9k=', 'base64');
 const baseline = process.env.TOUR_MOBILE_BASELINE === '1';
@@ -16,6 +17,7 @@ async function start(page: Page, options: {
   let requestedAtStart = false;
   const snapshot = createFallbackTourStructureSnapshot();
   const initialScene = options.initialScene ?? entryId;
+  await useFixturePanoramaOrigin(page);
   await page.addInitScript(({ saveData }) => {
     Object.defineProperty(navigator, 'connection', { configurable: true, value: { effectiveType: '4g', saveData } });
   }, { saveData: options.saveData ?? true });

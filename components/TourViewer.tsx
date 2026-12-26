@@ -42,7 +42,8 @@ import {
   ARROW_SETTLE_DURATION,
   getSceneTransitionOptions
 } from '../src/viewer-transition';
-import { installPanoramaEnhancement } from '../src/panorama-enhancement';
+import { afterIdle } from '../src/after-idle';
+import { createPanoramaVariantLoader } from '../src/mobile-panorama-variants';
 import {
   allowsPanoramaPrefetch, fetchSmallPanoramaBlob, getNextPanoramaToPrefetch, isMobileTourDevice
 } from '../src/mobile-tour-performance';
@@ -60,8 +61,8 @@ interface TourViewerProps {
   readonly content: PublicContentSnapshot;
   readonly onInfo: (hotspot: InfoHotspot) => void;
   readonly onProgress: (progress: number) => void;
-  readonly onReady: (sceneId: SceneId) => void;
-  readonly onSceneChange: (sceneId: SceneId) => void;
+  readonly onReady: (sceneId: SceneId, panoramaUrl: string) => void;
+  readonly onSceneChange: (sceneId: SceneId, panoramaUrl: string) => void;
   readonly onError: () => void;
   readonly onSceneLoad?: (state: TourSceneLoadState | null) => void;
   readonly prefetchEnabled?: boolean;
@@ -231,7 +232,19 @@ const TourViewer = forwardRef<TourViewerHandle, TourViewerProps>(function TourVi
       if (disposed || viewerGenerationRef.current !== generation) return;
       const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       const mobileMode = isMobileTourDevice();
+      const panoramaAssets = createPanoramaVariantLoader(mobileMode);
+      class AdaptiveAdapter extends EquirectangularAdapter {
+        override loadTexture(...args: Parameters<EquirectangularAdapter['loadTexture']>) {
+          const [panorama, ...options] = args;
+          if (typeof panorama !== 'string') return super.loadTexture(...args);
+          return panoramaAssets.load(panorama, (url) => super.loadTexture(url, ...options))
+            // PSV uses the original input to detect stale loads. Keep the actual cache key.
+            .then((result) => ({ ...result, panorama }));
+        }
+      }
       let viewerReady = false;
+      let cancelEnhancement = () => {};
+      let disposePanoramaEnhancement = () => {};
       let previousSceneId: SceneId | undefined;
       let prefetchTimer: number | undefined;
       let prefetchRequest: AbortController | undefined;
@@ -247,7 +260,7 @@ const TourViewer = forwardRef<TourViewerHandle, TourViewerProps>(function TourVi
         const connection = (navigator as Navigator & {
           connection?: { saveData?: boolean; effectiveType?: string };
         }).connection;
-        return mobileMode && viewerReady && !disposed && !pendingSceneRef.current && prefetchEnabledRef.current
+        return viewerReady && !disposed && !pendingSceneRef.current && prefetchEnabledRef.current
           && document.visibilityState === 'visible' && navigator.onLine && allowsPanoramaPrefetch(connection);
       };
 
@@ -261,7 +274,7 @@ const TourViewer = forwardRef<TourViewerHandle, TourViewerProps>(function TourVi
           const scene = getScene(node.id as SceneId);
           const target = getNextPanoramaToPrefetch(getNavigationHotspots(scene), viewer.getPosition().yaw * 180 / Math.PI,
             previousSceneId, (id) => tourScenes.find((candidate) => candidate.id === id));
-          const url = target?.panorama;
+          const url = target && panoramaAssets.urlFor(target.panorama);
           if (!url || url === scene.panorama || Cache.get(url, url)) return;
           const request = new AbortController();
           prefetchRequest = request;
@@ -270,7 +283,7 @@ const TourViewer = forwardRef<TourViewerHandle, TourViewerProps>(function TourVi
           }).catch(() => undefined).finally(() => {
             if (prefetchRequest === request) prefetchRequest = undefined;
           });
-        }, 450);
+        }, mobileMode ? 450 : 650);
       };
     const viewer = new Viewer({
       container,
@@ -279,10 +292,10 @@ const TourViewer = forwardRef<TourViewerHandle, TourViewerProps>(function TourVi
       minFov: 35,
       maxFov: 100,
       canvasBackground: '#082f49',
-      adapter: EquirectangularAdapter.withConfig({
+      adapter: [AdaptiveAdapter, {
         shader: !mobileMode,
         useXmpData: false
-      }),
+      }],
       defaultTransition: { effect: 'fade', speed: reducedMotion ? 0 : 650, rotation: false },
       plugins: [
         MarkersPlugin.withConfig({
@@ -334,7 +347,6 @@ const TourViewer = forwardRef<TourViewerHandle, TourViewerProps>(function TourVi
     const markersPlugin = viewer.getPlugin<MarkersPlugin>(MarkersPlugin);
     const autorotatePlugin = viewer.getPlugin<AutorotatePlugin>(AutorotatePlugin);
     const virtualTourPlugin = viewer.getPlugin<VirtualTourPlugin>(VirtualTourPlugin);
-    const disposePanoramaEnhancement = mobileMode ? () => undefined : installPanoramaEnhancement(viewer.renderer);
     viewerRef.current = viewer;
     markersRef.current = markersPlugin;
     autorotateRef.current = autorotatePlugin;
@@ -398,7 +410,14 @@ const TourViewer = forwardRef<TourViewerHandle, TourViewerProps>(function TourVi
       viewerReady = true;
       const node = virtualTourPlugin.getCurrentNode();
       const sceneId = (node?.id as SceneId | undefined) ?? startSceneId;
-      callbacksRef.current.onReady(sceneId);
+      callbacksRef.current.onReady(sceneId, panoramaAssets.urlFor(getScene(sceneId).panorama));
+      if (!mobileMode) {
+        cancelEnhancement = afterIdle(() => {
+          void import('../src/panorama-enhancement').then(({ installPanoramaEnhancement }) => {
+            if (!disposed) disposePanoramaEnhancement = installPanoramaEnhancement(viewer.renderer);
+          }).catch(() => undefined);
+        });
+      }
       markersPlugin.setMarkers(buildInfoMarkers(sceneId, callbacksRef.current));
       if (preservedState && sceneId === preservedState.sceneId) {
         viewer.rotate({ yaw: preservedState.yaw, pitch: preservedState.pitch });
@@ -447,7 +466,7 @@ const TourViewer = forwardRef<TourViewerHandle, TourViewerProps>(function TourVi
         callbacksRef.current.onSceneLoad?.(null);
       }
       schedulePrefetch();
-      callbacksRef.current.onSceneChange(sceneId);
+      callbacksRef.current.onSceneChange(sceneId, panoramaAssets.urlFor(getScene(sceneId).panorama));
       markersPlugin.setMarkers(buildInfoMarkers(sceneId, callbacksRef.current));
       if (mobileMode || (restoringInitialView && sceneId === startSceneId)) return;
       const animationId = ++viewAnimationIdRef.current;
@@ -496,6 +515,7 @@ const TourViewer = forwardRef<TourViewerHandle, TourViewerProps>(function TourVi
         } catch {
           preservedViewerStateRef.current = null;
         }
+        cancelEnhancement();
         disposePanoramaEnhancement();
         viewerRef.current = null;
         markersRef.current = null;

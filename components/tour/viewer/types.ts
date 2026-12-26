@@ -27,8 +27,8 @@ export interface ViewerCallbacks {
   content: PublicContentSnapshot;
   onInfo: (hotspot: InfoHotspot) => void;
   onProgress: (progress: number) => void;
-  onReady: (sceneId: SceneId) => void;
-  onSceneChange: (sceneId: SceneId) => void;
+  onReady: (sceneId: SceneId, panoramaUrl: string) => void;
+  onSceneChange: (sceneId: SceneId, panoramaUrl: string) => void;
   onError: () => void;
   onSceneLoad?: (state: TourSceneLoadState | null) => void;
   onAutorotate: (enabled: boolean) => void;

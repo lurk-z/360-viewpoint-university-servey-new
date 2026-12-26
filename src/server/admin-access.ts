@@ -2,6 +2,7 @@ import 'server-only';
 
 import { cache } from 'react';
 import { headers } from 'next/headers';
+import { z } from 'zod';
 import { createAdminSupabaseClient } from '../../lib/supabase/admin';
 import { isSupabaseConfigured } from '../../lib/supabase/env';
 import { ADMIN_ACCESS_MIGRATION, ADMIN_ACCOUNT_MANAGEMENT_MIGRATION, ADMIN_ACCOUNT_MANAGER_MIGRATION, isAdminAccessStatus, isRegistrationOrigin, parseRegistrationOrigin, type AdminAccessRequest } from '../admin-registration';
@@ -36,6 +37,29 @@ export const isCmsAccountManager = cache(async (userId: string): Promise<boolean
     const { data, error } = await createAdminSupabaseClient().rpc('is_cms_account_manager', { p_user_id: userId });
     return !error && data === true;
   } catch { return false; }
+});
+
+export async function isManagerHandoverAvailable(post = false): Promise<boolean> {
+  return await isAdminAccountManagementAvailable(post) && await migrationReady('202612250001');
+}
+
+const managerHandoverSchema = z.object({ id: z.uuid(), senderId: z.uuid(), recipientId: z.uuid(), expiresAt: z.iso.datetime({ offset: true }) });
+export type ManagerHandover = z.infer<typeof managerHandoverSchema>;
+
+export const loadAccountManagerId = cache(async (userId: string): Promise<string | null> => {
+  try {
+    const { data, error } = await createAdminSupabaseClient().rpc('get_cms_account_manager_id', { p_actor_id: userId });
+    return !error && typeof data === 'string' ? data : null;
+  } catch { return null; }
+});
+
+export const loadManagerHandover = cache(async (userId: string): Promise<ManagerHandover | null> => {
+  try {
+    const { data, error } = await createAdminSupabaseClient().rpc('get_cms_manager_handover', { p_actor_id: userId });
+    if (error) return null;
+    const parsed = managerHandoverSchema.safeParse(data);
+    return parsed.success ? parsed.data : null;
+  } catch { return null; }
 });
 
 export async function isAdminRegistrationAvailable(post = false): Promise<boolean> {

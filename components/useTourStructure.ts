@@ -24,7 +24,7 @@ function snapshotKey(snapshot: TourStructureSnapshot): string {
   return `${snapshotVersionKey(snapshot)}:${getTourStructureDataSignature(snapshot.data)}`;
 }
 
-export function useTourStructure(initial: TourStructureSnapshot, live = true): TourStructureSnapshot {
+export function useTourStructure(initial: TourStructureSnapshot, live = true, primaryReady = true): TourStructureSnapshot {
   const [snapshot, setSnapshot] = useState(initial);
   const initialKey = useMemo(() => snapshotKey(initial), [initial]);
   const versionRef = useRef(snapshotVersionKey(initial));
@@ -66,12 +66,17 @@ export function useTourStructure(initial: TourStructureSnapshot, live = true): T
   }) : () => undefined, [live, refresh]);
 
   useEffect(() => {
+    if (!live) return;
+    const controller = new AbortController();
+    let checking = false;
     const check = (): void => {
-      if (document.visibilityState !== 'visible') return;
+      if (checking || requestRef.current || document.visibilityState !== 'visible') return;
+      checking = true;
       void fetch('/api/tour-structure', {
         method: 'HEAD',
         cache: 'no-store',
         priority: 'low',
+        signal: controller.signal,
         headers: { 'Cache-Control': 'no-cache' }
       })
         .then((response) => {
@@ -82,24 +87,32 @@ export function useTourStructure(initial: TourStructureSnapshot, live = true): T
           const versionKey = `${source}:${version}`;
           const remoteKey = signature ? `${versionKey}:${signature}` : null;
           if ((remoteKey && remoteKey !== signatureRef.current) || (!remoteKey && versionKey !== versionRef.current)) {
-            void refresh();
+            return refresh();
           }
         })
-        .catch(() => undefined);
+        .catch(() => undefined)
+        .finally(() => { checking = false; });
     };
-    if (!live) return;
-    window.addEventListener('focus', check);
-    window.addEventListener('online', check);
-    document.addEventListener('visibilitychange', check);
+    let started = false;
+    const start = (): void => {
+      started = true;
+      check();
+    };
+    const checkAfterStart = (): void => { if (started) check(); };
+    window.addEventListener('focus', checkAfterStart);
+    window.addEventListener('online', checkAfterStart);
+    document.addEventListener('visibilitychange', checkAfterStart);
     const interval = window.setInterval(check, 15_000);
-    check();
+    const timer = window.setTimeout(start, primaryReady ? 0 : 2_000);
     return () => {
-      window.removeEventListener('focus', check);
-      window.removeEventListener('online', check);
-      document.removeEventListener('visibilitychange', check);
+      controller.abort();
+      window.clearTimeout(timer);
+      window.removeEventListener('focus', checkAfterStart);
+      window.removeEventListener('online', checkAfterStart);
+      document.removeEventListener('visibilitychange', checkAfterStart);
       window.clearInterval(interval);
     };
-  }, [live, refresh]);
+  }, [live, primaryReady, refresh]);
 
   return snapshot;
 }

@@ -31,6 +31,7 @@ import type { DevelopmentArrowOption } from './DevelopmentArrowPositioner';
 import type { TourMapMode } from './TourMap';
 import { usePublicContent } from './usePublicContent';
 import { useTourStructure } from './useTourStructure';
+import { afterIdle } from '../src/after-idle';
 import {
   fitmClassrooms,
   getDefaultSupplementalMediaItemId,
@@ -94,7 +95,8 @@ export default function TourApp({ initialTourStructure, initialSceneId, lockTour
   readonly initialSceneId?: string;
   readonly lockTourStructure?: boolean;
 }) {
-  const tourStructure = useTourStructure(initialTourStructure, !lockTourStructure);
+  const ready = useTourStore((state) => state.ready);
+  const tourStructure = useTourStructure(initialTourStructure, !lockTourStructure, ready);
   const developmentArrowTool = process.env.NODE_ENV === 'development'
     && tourStructure.source === 'fallback' && !lockTourStructure;
   const activeTourStructure = tourStructure.data;
@@ -106,7 +108,6 @@ export default function TourApp({ initialTourStructure, initialSceneId, lockTour
   const overlayController = useTourOverlayController(compactTourUi);
   const locale = useTourStore((state) => state.locale);
   const currentSceneId = useTourStore((state) => state.currentSceneId);
-  const ready = useTourStore((state) => state.ready);
   const progress = useTourStore((state) => state.progress);
   const introOpen = useTourStore((state) => state.introOpen);
   const error = useTourStore((state) => state.error);
@@ -129,7 +130,7 @@ export default function TourApp({ initialTourStructure, initialSceneId, lockTour
   const [imageViewer, setImageViewer] = useState<ImageViewerState | null>(null);
   const [announcement, setAnnouncement] = useState('');
   const [isHydrated, setIsHydrated] = useState(false);
-  const { content } = usePublicContent();
+  const [desktopMapReady, setDesktopMapReady] = useState(false);
   const {
     compactOverlay,
     chatOpen,
@@ -145,6 +146,7 @@ export default function TourApp({ initialTourStructure, initialSceneId, lockTour
     setHeaderMenuOpen,
     setMapExpanded
   } = overlayController;
+  const { content } = usePublicContent(ready || dialog !== null || chatOpen);
   const [academicSelection, setAcademicSelection] = useState<AcademicSelection>({});
   const [selectedActivityId, setSelectedActivityId] = useState<string>();
   const [supplementalMediaSelection, setSupplementalMediaSelection] = useState<SupplementalMediaSelection | null>(null);
@@ -229,8 +231,21 @@ export default function TourApp({ initialTourStructure, initialSceneId, lockTour
     ? 'fullscreen'
     : compactTourUi
       ? compactOverlay === 'map' ? 'panel' : 'preview'
-      : 'panel';
+      : desktopMapReady ? 'panel' : 'preview';
   const mapControlOpen = !mapHidden && mapMode !== 'preview';
+
+  useEffect(() => {
+    if (!ready || introOpen || compactTourUi || mapHidden || desktopMapReady) return;
+    // Wait for a paint with just the panorama before starting Leaflet and map tiles.
+    let cancelIdle: (() => void) | undefined;
+    const frame = window.requestAnimationFrame(() => {
+      cancelIdle = afterIdle(() => setDesktopMapReady(true));
+    });
+    return () => {
+      window.cancelAnimationFrame(frame);
+      cancelIdle?.();
+    };
+  }, [compactTourUi, desktopMapReady, introOpen, mapHidden, ready]);
 
   useEffect(() => {
     document.documentElement.lang = locale;
@@ -342,6 +357,7 @@ export default function TourApp({ initialTourStructure, initialSceneId, lockTour
 
   const showMap = (expanded = false): void => {
     developmentArrow.closeTool();
+    if (!compactTourUi) setDesktopMapReady(true);
     openMap(expanded);
   };
 
@@ -434,9 +450,9 @@ export default function TourApp({ initialTourStructure, initialSceneId, lockTour
     setSelectedActivityId(undefined);
   };
 
-  const handleSceneChange = (sceneId: SceneId): void => {
+  const handleSceneChange = (sceneId: SceneId, panoramaUrl: string): void => {
     setCurrentScene(sceneId);
-    cacheSceneForOffline(sceneId);
+    cacheSceneForOffline(sceneId, panoramaUrl);
     const index = tourScenes.findIndex((item) => item.id === sceneId) + 1;
     announce(sceneChanged(locale, index, tourScenes.length, localize(resolveTourScene(getScene(sceneId), content).title, locale)));
   };
@@ -476,9 +492,9 @@ export default function TourApp({ initialTourStructure, initialSceneId, lockTour
             content={content}
             onInfo={openInfo}
             onProgress={setProgress}
-            onReady={(sceneId) => {
+            onReady={(sceneId, panoramaUrl) => {
               setCurrentScene(sceneId);
-              cacheSceneForOffline(sceneId);
+              cacheSceneForOffline(sceneId, panoramaUrl);
               setReady(true);
               setProgress(100);
               setError(null);

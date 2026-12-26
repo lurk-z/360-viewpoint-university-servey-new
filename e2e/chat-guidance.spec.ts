@@ -148,3 +148,39 @@ test('blocks personal data and retains a usable conversation after cancelling a 
   await page.locator('.tour-chat__retry').click();
   await expect(page.getByRole('group', { name: 'ตัวเลือกตอบกลับ' })).toBeVisible();
 });
+
+test('keeps quick questions above the composer before, during and after a reply', async ({ page }) => {
+  await openChat(page);
+  const rail = page.locator('.tour-chat__quick-questions');
+  const toggle = rail.getByRole('button', { name: 'ดูคำถามเพิ่มเติม' });
+  const primary = rail.locator('.tour-chat__suggestions').first().getByRole('button');
+  await expect(primary).toHaveCount(2);
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await toggle.click();
+  await expect(rail.getByRole('button', { name: 'มีคณะอะไรบ้าง' })).toBeVisible();
+  await rail.getByRole('button', { name: 'ซ่อนคำถามเพิ่มเติม' }).click();
+  await expect(page.locator('#tour-chat-extra-questions')).toBeHidden();
+
+  let calls = 0;
+  let release = () => {};
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route('**/api/chat', async (route) => {
+    calls += 1;
+    await held;
+    await route.fulfill({ json: await answerGroundedQuestion(chatRequestSchema.parse(route.request().postDataJSON()), chatFixture) });
+  });
+  try {
+    await primary.first().click();
+    await expect(page.locator('.tour-chat__thinking')).toBeVisible();
+    await expect(primary.first()).toBeVisible();
+    await expect(primary.first()).toBeDisabled();
+    await expect(primary.last()).toBeDisabled();
+  } finally {
+    release();
+  }
+  await expect(page.locator('.tour-chat__thinking')).toHaveCount(0);
+  await expect(primary.first()).toBeEnabled();
+  await expect(page.locator('#tour-chat-input')).toBeVisible();
+  expect(calls).toBe(1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});

@@ -882,8 +882,3 @@ export const placeContentBootstrap = Object.fromEntries(
   Object.entries(storageBackedPlaceContentBootstrap)
     .filter(([id]) => id !== 'Sirindhorn Building-info')
 ) as Omit<typeof legacyPlaceContentBootstrap, 'Sirindhorn Building-info'>;
-
-/** Exact retired value used only to decide whether a safe archive would overwrite Admin edits. */
-export const retiredPlaceContentBaselines = {
-  'Sirindhorn Building-info': storageBackedPlaceContentBootstrap['Sirindhorn Building-info']
-} as const;
