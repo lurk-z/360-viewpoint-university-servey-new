@@ -149,9 +149,28 @@ test('blocks personal data and retains a usable conversation after cancelling a 
   await expect(page.getByRole('group', { name: 'ตัวเลือกตอบกลับ' })).toBeVisible();
 });
 
-test('keeps quick questions above the composer before, during and after a reply', async ({ page }) => {
+test('keeps quick questions on the left when there is room and reachable throughout the chat', async ({ page }) => {
   await openChat(page);
   const rail = page.locator('.tour-chat__quick-questions');
+  // Sample together so the opening animation cannot move the panel between measurements.
+  const { railBox, bodyBox, composerBox } = await page.locator('#tour-chat-panel').evaluate((panel) => {
+    const rect = (selector: string) => {
+      const { top, left, right, bottom } = panel.querySelector(selector)!.getBoundingClientRect();
+      return { top, left, right, bottom };
+    };
+    return {
+      railBox: rect('.tour-chat__quick-questions'),
+      bodyBox: rect('.tour-chat__body'),
+      composerBox: rect('.tour-chat__form')
+    };
+  });
+  if (page.viewportSize()!.width >= 701) {
+    expect(railBox.right).toBeLessThanOrEqual(bodyBox.left + 1);
+    expect(Math.abs(railBox.top - bodyBox.top)).toBeLessThanOrEqual(1);
+  } else {
+    expect(Math.abs(railBox.left - composerBox.left)).toBeLessThanOrEqual(1);
+    expect(railBox.bottom).toBeLessThanOrEqual(composerBox.top + 1);
+  }
   const toggle = rail.getByRole('button', { name: 'ดูคำถามเพิ่มเติม' });
   const primary = rail.locator('.tour-chat__suggestions').first().getByRole('button');
   await expect(primary).toHaveCount(2);

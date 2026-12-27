@@ -36,6 +36,7 @@ function MediaPicker({ media, labels, selectedUrl, onSelect }: {
   const [query, setQuery] = useState('');
   const keyword = contentMediaSearchKey(query);
   const matches = keyword ? media.filter((item) => matchesContentMediaName(item, keyword)) : media;
+  const selectedFile = media.find((item) => item.publicUrl === selectedUrl);
   return <div className="admin-gallery-fields__media">
     <label>
       <span>ค้นหาชื่อรูป</span>
@@ -51,6 +52,7 @@ function MediaPicker({ media, labels, selectedUrl, onSelect }: {
         {matches.map((item) => <option value={item.publicUrl} key={item.objectId}>{labels.get(item.objectId)}</option>)}
       </select>
     </label>
+    {selectedFile && <small className="admin-media-original">รูปที่เลือก: <bdi>{labels.get(selectedFile.objectId) ?? selectedFile.name}</bdi></small>}
     {keyword && <small role="status">{matches.length ? `พบ ${matches.length} รูป` : 'ไม่พบรูปตามคำค้น'}</small>}
   </div>;
 }

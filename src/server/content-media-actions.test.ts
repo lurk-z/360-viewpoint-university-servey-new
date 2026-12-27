@@ -55,6 +55,23 @@ describe('content media name actions', () => {
     expect(mocks.revalidatePath).toHaveBeenCalledWith('/admin', 'layout');
   });
 
+  it('saves a Thai display name at upload along with the exact original filename without renaming the object', async () => {
+    mocks.info.mockResolvedValue({ data: { id: objectId, contentType: 'image/jpeg', size: 128 }, error: null });
+    expect(await completeManagedContentMediaUpload(path, 'ภาพ คณะ.JPG', 'image/jpeg', 128, '  ด้านหน้าอาคาร  '))
+      .toMatchObject({ status: 'success' });
+    expect(mocks.upsert).toHaveBeenCalledWith({ object_id: objectId, storage_path: path, original_file_name: 'ภาพ คณะ.JPG', display_name: 'ด้านหน้าอาคาร' },
+      { onConflict: 'object_id', defaultToNull: false });
+    expect(mocks.info).toHaveBeenCalledTimes(1);
+    expect(mocks.remove).not.toHaveBeenCalled();
+  });
+
+  it('rejects control characters in the upload display name without accepting any label', async () => {
+    expect(await completeManagedContentMediaUpload(path, 'ภาพ คณะ.JPG', 'image/jpeg', 128, 'ด้านหน้า\nอาคาร'))
+      .toMatchObject({ status: 'error' });
+    expect(mocks.info).not.toHaveBeenCalled();
+    expect(mocks.upsert).not.toHaveBeenCalled();
+  });
+
   it('sets and then clears the alias without modifying the original filename or the image', async () => {
     expect(await setMediaDisplayNameAction(input({ displayName: '  อาคาร FITM  ' }))).toMatchObject({ status: 'success' });
     expect(await setMediaDisplayNameAction(input({ displayName: '   ' }))).toMatchObject({ status: 'success' });

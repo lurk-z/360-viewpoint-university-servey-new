@@ -41,7 +41,7 @@ const content = {
   }], activities: [], hotspots: []
 } satisfies PublicContentSnapshot;
 
-async function setupTour(page: Page, archivedId?: string) {
+async function setupTour(page: Page, archivedId?: string, publicContent: PublicContentSnapshot = content) {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const snapshot = createFallbackTourStructureSnapshot();
   const { data } = snapshot;
@@ -60,7 +60,7 @@ async function setupTour(page: Page, archivedId?: string) {
   };
   // Keep navigation and the actual WebGL viewer running without relying on remote images or recording visits.
   await page.route('**/api/visits', (route) => route.fulfill({ status: 204 }));
-  await page.route('**/api/content', (route) => route.fulfill({ json: content, headers: { 'X-Content-Version': String(content.version) } }));
+  await page.route('**/api/content', (route) => route.fulfill({ json: publicContent, headers: { 'X-Content-Version': String(publicContent.version) } }));
   await page.route('**/api/tour-structure', (route) => route.fulfill({
     json: route.request().method() === 'HEAD' ? undefined : structure,
     headers: { 'X-Tour-Structure-Version': String(structure.version), 'X-Tour-Structure-Source': structure.source }
@@ -85,6 +85,35 @@ async function openHeaderAction(page: Page, name: RegExp) {
   }
   await action.click();
 }
+
+test('shows official introductions and keeps the original pictures for both photographed faculties', async ({ page }) => {
+  const records = [
+    { ...fitm, descriptionEn: 'A viewpoint in front of the Faculty of Industrial Technology and Management at KMUTNB Prachinburi Campus.',
+      picture: '/mainimages/faculty-front.jpg', sourceUrl: 'https://fitm.kmutnb.ac.th/history.html', text: '4 ภาควิชา' },
+    { ...fitm, id: 'fixture-engineering', slug: 'faculty-of-engineering-prachinburi', sceneId: 'campusRoad43',
+      name: { th: 'คณะวิศวกรรมศาสตร์ วิทยาเขตปราจีนบุรี', en: 'Faculty of Engineering, Prachinburi Campus' },
+      descriptionEn: 'A viewpoint by the Faculty of Engineering building at KMUTNB Prachinburi Campus.',
+      picture: '/mainimages/engineering-front.jpg', sourceUrl: 'https://iee.eng.kmutnb.ac.th/iee/measurement-and-instrumentation-lab/', text: 'การวัดและเครื่องมือวัด' }
+  ] as const;
+  await page.route(/\/mainimages\/(?:faculty|engineering)-front\.jpg$/, (route) => route.fulfill({ body: testPanorama, contentType: 'image/jpeg' }));
+  await setupTour(page, undefined, {
+    ...content,
+    faculties: records.map((record) => {
+      const summary = { th: 'จุดชมบริเวณหน้าอาคาร', en: record.descriptionEn };
+      return { ...record, summary, description: summary, images: [{ src: record.picture, alt: record.name }],
+        source: { label: { th: 'วิกิพีเดีย', en: 'Wikipedia' } } };
+    })
+  });
+  await openHeaderAction(page, /^คณะและหลักสูตร$/);
+  await page.locator('.academics-faculties').getByRole('button', { name: new RegExp(records[0].name.th) }).click();
+  const details = page.locator('.academics-faculty-summary');
+  for (const [index, record] of records.entries()) {
+    if (index) await page.locator('.academics-navigation').getByRole('combobox').first().selectOption(record.id, { timeout: 5_000 });
+    await expect(details).toContainText(record.text);
+    await expect(details.getByRole('img')).toHaveAttribute('src', record.picture);
+    await expect(details.locator('.academics-source a')).toHaveAttribute('href', record.sourceUrl);
+  }
+});
 
 test('FITM shortcuts work from the destinations and faculty menus and keep the classroom preview separate', async ({ page }) => {
   const requestedClassrooms: string[] = [];

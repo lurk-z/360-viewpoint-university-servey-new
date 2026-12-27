@@ -3,6 +3,7 @@ import { requireAdmin } from '../../../src/server/auth';
 import { logoutAction } from '../actions/auth';
 import AdminLiveRefresh from '../../../components/admin/AdminLiveRefresh';
 import AdminNavigation from '../../../components/admin/AdminNavigation';
+import AdminSidebarAccount from '../../../components/admin/AdminSidebarAccount';
 import AdminToastRegion from '../../../components/admin/AdminToastRegion';
 
 export const dynamic = 'force-dynamic';
@@ -29,13 +30,7 @@ export default async function ProtectedAdminLayout({ children }: { readonly chil
       <aside className="admin-sidebar">
         <a className="admin-brand" href="/admin"><img src="/mainimages/Logo_FitM/FITM_LOGO.png" alt="FITM" width={200} height={117} /><span>Tour CMS</span></a>
         <AdminNavigation links={links} />
-        <footer>
-          <span>{session.displayName || session.email}</span>
-          <strong>Admin</strong>
-          <a href="/admin/change-password">เปลี่ยนรหัสผ่าน</a>
-          <form action={logoutAction}><button type="submit">ออกจากระบบ</button></form>
-          <a href="/?preview=admin" target="_blank">เปิดหน้าทัวร์แบบสด ↗</a>
-        </footer>
+        <AdminSidebarAccount name={session.displayName || session.email} logout={logoutAction} />
       </aside>
       <main className="admin-main"><AdminLiveRefresh>{children}</AdminLiveRefresh><AdminToastRegion /></main>
     </div>

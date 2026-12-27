@@ -854,6 +854,14 @@ svg {
   background: var(--white);
 }
 
+@media (min-width: 1025px) and (pointer: fine) {
+  .info-hotspot__glyph {
+    width: 38px;
+    height: 38px;
+    font-size: 24px;
+  }
+}
+
 @media (max-width: 700px) {
   .info-hotspot__glyph { width: 24px; height: 24px; }
 }
@@ -1150,7 +1158,9 @@ svg {
   width: min(380px, calc(100vw - 36px));
   height: min(570px, calc(100dvh - var(--header-height) - 42px));
   overflow: hidden;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr) auto auto auto;
+  grid-template-areas: 'header' 'messages' 'questions' 'composer' 'privacy';
   border: 1px solid rgb(255 255 255 / 70%);
   border-radius: 22px;
   background: var(--panel-strong);
@@ -1165,6 +1175,7 @@ svg {
 }
 
 .tour-chat__header {
+  grid-area: header;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1205,7 +1216,9 @@ svg {
 }
 
 .tour-chat__body {
+  grid-area: messages;
   display: flex;
+  min-width: 0;
   min-height: 0;
   flex-direction: column;
   gap: 11px;
@@ -1333,11 +1346,14 @@ svg {
 }
 
 .tour-chat__quick-questions {
-  flex: 0 0 auto;
+  grid-area: questions;
   display: grid;
+  min-width: 0;
+  align-content: start;
   gap: 5px;
   max-height: min(27dvh, 9rem);
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 6px 11px;
   border-top: 1px solid var(--line);
 }
@@ -1349,6 +1365,7 @@ svg {
 .tour-chat__quick-questions .tour-chat__suggestions button { min-width: 0; white-space: normal; overflow-wrap: anywhere; text-align: start; }
 
 .tour-chat__form {
+  grid-area: composer;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 8px;
@@ -1386,6 +1403,7 @@ svg {
 }
 
 .tour-chat__privacy {
+  grid-area: privacy;
   margin: 0;
   padding: 0 13px 10px;
   background: var(--white);
@@ -4036,4 +4054,42 @@ svg {
   .tour-map-loading {
     animation: none;
   }
+}
+
+@media (min-width: 701px) {
+  .tour-chat__panel {
+    grid-template-columns: clamp(148px, 28%, 200px) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
+    grid-template-areas:
+      'header header'
+      'questions messages'
+      'questions composer'
+      'questions privacy';
+  }
+
+  .tour-chat__quick-questions {
+    max-height: none;
+    padding: 12px;
+    border-top: 0;
+    border-right: 1px solid var(--line);
+    background: var(--fitm-surface);
+  }
+
+  .tour-chat__quick-questions-heading {
+    display: grid;
+    justify-content: stretch;
+    justify-items: start;
+    gap: 2px;
+  }
+
+  .tour-chat__quick-questions-heading button { text-align: left; }
+
+  .tour-chat__quick-questions .tour-chat__suggestions:not([hidden]) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (min-width: 1025px) {
+  .tour-chat__panel { width: min(600px, calc(100vw - 36px)); }
 }

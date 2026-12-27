@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { isSceneId, localizeContent, type ContentSource, type PublicContentSnapshot } from '../src/content';
 import type { Locale, SceneId } from '../src/tour-data';
 import { FITM_FACULTY_SLUG } from '../src/tour-destinations';
+import { facultyIntroduction } from '../src/faculty-introductions';
 import { message } from '../src/i18n';
 import { ModalDialog } from './ModalDialog';
 import DescriptionBlocks from './DescriptionBlocks';
@@ -41,7 +42,8 @@ export default function FacultyProgramsDialog({
   const headingRef = useRef<HTMLHeadingElement>(null);
   const initialProgram = content.programs.find((program) => program.id === initialProgramId);
   const activeSelection = selection ?? { facultyId: initialProgram?.facultyId ?? initialFacultyId, programId: initialProgram?.id };
-  const faculty = content.faculties.find((item) => item.id === activeSelection.facultyId);
+  const selectedFaculty = content.faculties.find((item) => item.id === activeSelection.facultyId);
+  const faculty = selectedFaculty && facultyIntroduction(selectedFaculty);
   const facultyPrograms = faculty ? content.programs.filter((program) => program.facultyId === faculty.id) : [];
   const program = facultyPrograms.find((item) => item.id === activeSelection.programId);
   const programGroups = Array.from(facultyPrograms.reduce((groups, item) => {

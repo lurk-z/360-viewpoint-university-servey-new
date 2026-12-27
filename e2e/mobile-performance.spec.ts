@@ -160,11 +160,18 @@ test('shows the AI route on the lightweight map and advances to the destination'
   await expect(page.locator('.mobile-map-preview polyline')).toHaveCount(0);
 });
 
-test('mounts the Info dialog only when its marker is tapped', async ({ page }, info) => {
-  test.skip(baseline || (info.project.name !== 'mobile' && info.project.name !== 'mobile-landscape'));
+test('uses a larger Info icon on desktop and opens the dialog only on interaction', async ({ page }, info) => {
+  test.skip(baseline);
   await start(page, { initialScene: 'entrance', stopAutorotate: false });
   await expect(page.locator('#info-dialog-title')).toHaveCount(0);
-  await page.getByRole('button', { name: new RegExp(landmark) }).tap();
+  const marker = page.locator('.info-hotspot').filter({ has: page.locator('.info-hotspot__glyph') });
+  await expect(marker).toHaveAccessibleName(new RegExp(landmark));
+  const glyph = marker.locator('.info-hotspot__glyph');
+  const expectedSize = info.project.name === 'desktop' ? '38px' : info.project.name === 'mobile' ? '24px' : '26px';
+  await expect(glyph).toHaveCSS('width', expectedSize);
+  await expect(glyph).toHaveCSS('height', expectedSize);
+  if (info.project.name === 'desktop') await marker.click();
+  else await marker.tap();
   await expect(page.locator('dialog.app-dialog[open]')).toContainText(landmark);
   await page.keyboard.press('Escape');
   await expect(page.locator('#info-dialog-title')).toHaveCount(0);

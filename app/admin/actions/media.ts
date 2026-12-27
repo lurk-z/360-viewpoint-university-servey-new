@@ -30,14 +30,13 @@ function mediaIdentity(formData: FormData) {
   return identity.data;
 }
 
-async function saveMediaName(identity: ReturnType<typeof mediaIdentity>, fields: {
+type MediaNameFields = {
   readonly original_file_name?: string;
   readonly display_name?: string | null;
-}): Promise<void> {
-  const admin = createAdminSupabaseClient();
-  const { data: object, error: objectError } = await admin.storage.from(CONTENT_MEDIA_BUCKET).info(identity.path);
-  if (objectError || object?.id !== identity.objectId) throw new AdminActionError('ไม่พบไฟล์นี้ในคลังรูป กรุณาโหลดหน้าใหม่');
+};
 
+async function saveVerifiedMediaName(identity: ReturnType<typeof mediaIdentity>, fields: MediaNameFields): Promise<void> {
+  const admin = createAdminSupabaseClient();
   const { error } = await admin.from('content_media_names').upsert({
     object_id: identity.objectId,
     storage_path: identity.path,
@@ -50,6 +49,12 @@ async function saveMediaName(identity: ReturnType<typeof mediaIdentity>, fields:
     throw new AdminActionError('ไม่สามารถบันทึกชื่อรูปได้ กรุณาลองใหม่');
   }
   revalidatePath('/admin', 'layout');
+}
+
+async function saveMediaName(identity: ReturnType<typeof mediaIdentity>, fields: MediaNameFields): Promise<void> {
+  const { data, error } = await createAdminSupabaseClient().storage.from(CONTENT_MEDIA_BUCKET).info(identity.path);
+  if (error || data?.id !== identity.objectId) throw new AdminActionError('ไม่พบไฟล์นี้ในคลังรูป กรุณาโหลดหน้าใหม่');
+  await saveVerifiedMediaName(identity, fields);
 }
 
 export async function recordMediaOriginalNameAction(formData: FormData): Promise<AdminActionState> {
@@ -65,18 +70,23 @@ export async function recordMediaOriginalNameAction(formData: FormData): Promise
   }
 }
 
-export async function completeManagedContentMediaUpload(path: string, originalName: string, mimeType: string, bytes: number): Promise<AdminActionState> {
+export async function completeManagedContentMediaUpload(path: string, originalName: string, mimeType: string, bytes: number, displayName?: string): Promise<AdminActionState> {
   const session = await requireAdmin();
   try {
     if (!managedUploadPathSchema.safeParse(path).success || !managedUploadSchema.safeParse({
       bucket: CONTENT_MEDIA_BUCKET, fileName: originalName, mimeType, bytes
     }).success) throw new AdminActionError('ข้อมูลรอบอัปโหลดไม่ถูกต้อง');
+    const name = displayNameSchema.optional().safeParse(displayName);
+    if (!name.success) throw new AdminActionError('ชื่อแสดงผลไม่ถูกต้องหรือยาวเกินไป');
     const { data, error } = await createAdminSupabaseClient().storage.from(CONTENT_MEDIA_BUCKET).info(path);
     if (error || !data?.id || data.size !== bytes || data.contentType !== mimeType) {
       throw new AdminActionError('ไม่พบไฟล์ที่ตรงกับชนิดและขนาดที่แจ้งไว้');
     }
     await writeAdminAuditLog({ actorId: session.userId, action: 'upload-content-media', entityKind: 'media', entityId: path });
-    await saveMediaName({ path, objectId: data.id }, { original_file_name: originalName });
+    await saveVerifiedMediaName({ path, objectId: data.id }, {
+      original_file_name: originalName,
+      ...(name.data ? { display_name: name.data } : {})
+    });
     return actionSuccess('บันทึกชื่อไฟล์และผู้ดำเนินการแล้ว');
   } catch (error) {
     return actionFailure(error, 'ยืนยันไฟล์ที่อัปโหลดไม่สำเร็จ');
