@@ -42,10 +42,17 @@ describe('CMS storage authorization', () => {
 
   it('rejects unknown buckets, unsafe names, and size or type violations without signing', async () => {
     for (const input of [{ ...content, bucket: 'private' }, { ...content, fileName: '../local.jpg' },
-      { ...content, bytes: 5 * 1024 * 1024 + 1 }, { ...content, bucket: 'tour-panoramas', mimeType: 'image/png' }]) {
+      { ...content, bytes: 15 * 1024 * 1024 + 1 }, { ...content, bucket: 'tour-panoramas', mimeType: 'image/png' },
+      { ...content, bucket: 'tour-panoramas', bytes: 20 * 1024 * 1024 + 1 }]) {
       expect(await prepareManagedStorageUpload(input)).toHaveProperty('error');
     }
     expect(mocks.sign).not.toHaveBeenCalled();
+  });
+
+  it('signs content media at 15 MB and still signs Panorama at 20 MB', async () => {
+    await expect(prepareManagedStorageUpload({ ...content, bytes: 15 * 1024 * 1024 })).resolves.toHaveProperty('token');
+    await expect(prepareManagedStorageUpload({ ...content, bucket: 'tour-panoramas', bytes: 20 * 1024 * 1024 })).resolves.toHaveProperty('token');
+    expect(mocks.sign).toHaveBeenCalledTimes(2);
   });
 
   it('uses a registered Panorama instead of signing an unnecessary duplicate upload', async () => {

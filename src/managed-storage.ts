@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 export const CMS_STORAGE_UPLOAD_RULES = {
-  'content-media': { maxBytes: 5 * 1024 * 1024, mimeTypes: ['image/jpeg', 'image/png', 'image/webp'], cacheControl: '3600' },
+  'content-media': { maxBytes: 15 * 1024 * 1024, mimeTypes: ['image/jpeg', 'image/png', 'image/webp'], cacheControl: '3600' },
   'tour-panoramas': { maxBytes: 20 * 1024 * 1024, mimeTypes: ['image/jpeg', 'image/webp'], cacheControl: '31536000' }
 } as const;
 

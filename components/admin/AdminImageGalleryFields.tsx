@@ -1,8 +1,9 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ContentImage } from '../../src/content';
 import { createBrowserId } from '../../src/browser-id';
+import { addGalleryMedia, CONTENT_MEDIA_GALLERY_LIMIT, gallerySlotsAvailable } from '../../src/content-media-batch';
 import { contentMediaNameLabels, contentMediaSearchKey, matchesContentMediaName, type ContentMediaFile } from '../../src/content-media-names';
 
 interface EditableImage {
@@ -57,6 +58,64 @@ function MediaPicker({ media, labels, selectedUrl, onSelect }: {
   </div>;
 }
 
+function BatchMediaPicker({ media, labels, added, slots, onAdd }: {
+  readonly media: readonly AdminMediaOption[];
+  readonly labels: ReadonlyMap<string, string>;
+  readonly added: ReadonlySet<string>;
+  readonly slots: number;
+  readonly onAdd: (urls: readonly string[]) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  const [notice, setNotice] = useState('');
+  const keyword = contentMediaSearchKey(query);
+  const matches = open ? (keyword ? media.filter((item) => matchesContentMediaName(item, keyword)) : media) : [];
+  const selectedUrls = [...selected].filter((url) => !added.has(url));
+  const remaining = Math.max(0, slots - selectedUrls.length);
+  return <details className="admin-gallery-fields__batch" onToggle={(event) => setOpen(event.currentTarget.open)}>
+    <summary>เลือกรูปหลายใบจากคลัง</summary>
+    {open && <div className="admin-gallery-fields__batch-body">
+      <label>
+        <span>ค้นหาชื่อรูปสำหรับเลือกหลายใบ</span>
+        <input type="search" placeholder="ชื่อไฟล์เดิมหรือชื่อแสดงผล" value={query} onChange={(event) => setQuery(event.target.value)}
+          onKeyDown={(event) => { if (event.key === 'Enter') event.preventDefault(); }} />
+      </label>
+      <p role="status">พบ {matches.length} รูป · เลือกแล้ว {selectedUrls.length} รูป · เลือกได้อีก {remaining} รูป</p>
+      {slots === 0 && <p>รายการนี้เต็มแล้ว ต้องนำรูปออกก่อนเพิ่มรูปใหม่</p>}
+      {matches.length > 0 && <ul className="admin-gallery-fields__batch-list">
+        {matches.map((item) => {
+          const alreadyAdded = added.has(item.publicUrl);
+          const checked = selected.has(item.publicUrl) && !alreadyAdded;
+          return <li key={item.objectId}>
+            <label>
+              <input type="checkbox" checked={checked} disabled={alreadyAdded || (!checked && remaining === 0)}
+                onChange={(event) => {
+                  const enabled = event.currentTarget.checked;
+                  setSelected((current) => {
+                    const next = new Set(current);
+                    if (enabled) next.add(item.publicUrl);
+                    else next.delete(item.publicUrl);
+                    return next;
+                  });
+                  setNotice('');
+                }} />
+              <span><bdi>{labels.get(item.objectId) ?? item.name}</bdi>{alreadyAdded ? ' (เพิ่มแล้ว)' : ''}</span>
+            </label>
+          </li>;
+        })}
+      </ul>}
+      <button type="button" className="admin-button admin-button--secondary"
+        disabled={!selectedUrls.length || selectedUrls.length > slots} onClick={() => {
+          onAdd(selectedUrls);
+          setNotice(`เพิ่ม ${selectedUrls.length} รูปแล้ว กรุณากรอกคำอธิบายรูปภาษาไทยและอังกฤษก่อนบันทึก`);
+          setSelected(new Set());
+        }}>เพิ่มรูปที่เลือก ({selectedUrls.length})</button>
+      {notice && <p role="status">{notice}</p>}
+    </div>}
+  </details>;
+}
+
 export default function AdminImageGalleryFields({
   images,
   media = [],
@@ -69,15 +128,29 @@ export default function AdminImageGalleryFields({
   const [rows, setRows] = useState<readonly EditableImage[]>(() => (
     images.length ? images.map(editableImage) : required ? [editableImage()] : []
   ));
+  const fieldsetRef = useRef<HTMLFieldSetElement>(null);
+  const batchEdit = useRef(false);
   const mediaLabels = useMemo(() => contentMediaNameLabels(media), [media]);
+  const addedUrls = useMemo(() => new Set(rows.map((row) => row.src.trim())), [rows]);
+  useEffect(() => {
+    if (!batchEdit.current) return;
+    batchEdit.current = false;
+    // Let the form's draft recovery capture the new inputs after React commits them.
+    fieldsetRef.current?.querySelector('[name="imageSrc"]')?.dispatchEvent(new Event('input', { bubbles: true }));
+  }, [rows]);
   const update = (key: string, values: Partial<Omit<EditableImage, 'key'>>): void => {
     setRows((current) => current.map((row) => row.key === key ? { ...row, ...values } : row));
   };
 
   return (
-    <fieldset className="admin-gallery-fields">
+    <fieldset ref={fieldsetRef} className="admin-gallery-fields">
       <legend>รูปภาพ</legend>
-      <p>เลือกจาก Media Library หรือวาง URL โดยตรง รองรับสูงสุด 12 รูป · <a href="/admin/media">อัปโหลดรูปใหม่</a></p>
+      <p>เลือกจาก Media Library หรือวาง URL โดยตรง รองรับสูงสุด {CONTENT_MEDIA_GALLERY_LIMIT} รูป · <a href="/admin/media">อัปโหลดรูปใหม่</a></p>
+      {media.length > 0 && <BatchMediaPicker media={media} labels={mediaLabels} added={addedUrls} slots={gallerySlotsAvailable(rows)} onAdd={(urls) => {
+        batchEdit.current = true;
+        const nextRows = new Map(urls.map((url) => [url, { ...editableImage(), src: url }]));
+        setRows((current) => addGalleryMedia(current, urls, (src) => nextRows.get(src)!));
+      }} />}
       {rows.map((row, index) => (
         <article key={row.key}>
           <header><strong>รูปที่ {index + 1}</strong>{rows.length > 1 ? (
@@ -96,7 +169,7 @@ export default function AdminImageGalleryFields({
           <label><span>Caption (English)</span><input name="imageCaptionEn" value={row.captionEn} onChange={(event) => update(row.key, { captionEn: event.target.value })} /></label>
         </article>
       ))}
-      {rows.length < 12 ? (
+      {rows.length < CONTENT_MEDIA_GALLERY_LIMIT ? (
         <button type="button" className="admin-button admin-button--secondary" onClick={() => {
           setRows((current) => [...current, editableImage()]);
         }}>+ เพิ่มรูป</button>
