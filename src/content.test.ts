@@ -4,6 +4,8 @@ import {
   createFallbackHotspotContent,
   facultyDataSchema,
   hotspotDataSchema,
+  infoReferenceLabel,
+  infoReferenceStatus,
   mergeMissingScenePresentation,
   preserveLegacyInfoScenePresentation,
   programDataSchema,
@@ -135,7 +137,7 @@ describe('public CMS content', () => {
     });
   });
 
-  it('requires bilingual content, safe source URLs and at least one Info image', () => {
+  it('requires bilingual faculty content and leaves the faculty source requirement unchanged', () => {
     expect(facultyDataSchema.safeParse({
       name: { th: 'คณะ' },
       summary: { th: 'สรุป', en: 'Summary' },
@@ -144,12 +146,46 @@ describe('public CMS content', () => {
       source: { label: { th: 'แหล่งข้อมูล', en: 'Source' } }
     }).success).toBe(false);
 
-    expect(hotspotDataSchema.safeParse({
-      title: { th: 'สถานที่', en: 'Place' },
+    expect(facultyDataSchema.safeParse({
+      name: { th: 'คณะ', en: 'Faculty' },
+      summary: { th: 'สรุป', en: 'Summary' },
       description: { th: 'รายละเอียด', en: 'Description' },
-      reference: { label: { th: 'แหล่งข้อมูล', en: 'Source' }, url: 'javascript:alert(1)' },
-      images: []
+      images: [{ src: '/mainimages/temp1.jpg', alt: { th: 'รูป', en: 'Image' } }]
     }).success).toBe(false);
+  });
+
+  const place = {
+    title: { th: 'สถานที่', en: 'Place' },
+    description: { th: 'รายละเอียด', en: 'Description' },
+    images: [{ src: '/mainimages/temp1.jpg', alt: { th: 'รูป', en: 'Image' } }]
+  };
+
+  it('accepts Info without a source and treats blank or legacy placeholder sources as missing', () => {
+    for (const reference of [undefined, null, { label: { th: ' ', en: '-' }, url: '' }, {
+      label: { th: 'ยังไม่ระบุแหล่งอ้างอิง', en: 'Source pending' }
+    }]) {
+      expect(hotspotDataSchema.parse({ ...place, reference }).reference).toBeUndefined();
+      expect(infoReferenceStatus(reference)).toBe('missing');
+    }
+    expect(infoReferenceLabel(undefined, 'th')).toBe('');
+    expect(hotspotDataSchema.safeParse({ ...place, images: [] }).success).toBe(false);
+  });
+
+  it('keeps named internal sources and valid links, including references without a translation', () => {
+    const named = hotspotDataSchema.parse({ ...place, reference: { label: { th: 'ข้อมูลสำรวจโดยผู้จัดทำ' } } }).reference;
+    expect(infoReferenceStatus(named)).toBe('label');
+    expect(infoReferenceLabel(named, 'en')).toBe('ข้อมูลสำรวจโดยผู้จัดทำ');
+    const url = 'https://example.com/place';
+    const linked = hotspotDataSchema.parse({ ...place, reference: { url } }).reference;
+    expect(infoReferenceStatus(linked)).toBe('link');
+    expect(infoReferenceLabel(linked, 'th')).toBe(url);
+    expect(hotspotDataSchema.parse({ ...place, reference: { ...named, url } }).reference?.label.th).toBe('ข้อมูลสำรวจโดยผู้จัดทำ');
+  });
+
+  it('rejects unsafe Info source URLs even if the rest of the Info is complete', () => {
+    const reference = { label: { th: 'แหล่งข้อมูล', en: 'Source' }, url: 'javascript:alert(1)' };
+    expect(hotspotDataSchema.safeParse({ ...place, reference }).success).toBe(false);
+    expect(infoReferenceStatus(reference)).toBe('invalid');
   });
 
   it('accepts optional bilingual recommendation tags and limits them to 20 per language', () => {

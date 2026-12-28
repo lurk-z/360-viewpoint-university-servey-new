@@ -109,7 +109,7 @@ describe('tour place content synchronization', () => {
   it('creates an unpublished-ready draft that still requires an explicit Admin image', () => {
     const draft = getTourPlaceDraft(tourPlaceDefinitions[0]!);
     expect(draft.images).toEqual([]);
-    expect(draft.reference.label).toEqual({ th: '', en: '' });
+    expect(draft.reference).toBeUndefined();
     expect(hotspotDataSchema.safeParse(draft).success).toBe(false);
   });
 

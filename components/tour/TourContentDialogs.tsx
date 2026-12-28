@@ -1,7 +1,7 @@
 'use client';
 
 import { goToScene, imageCounter, message } from '../../src/i18n';
-import { resolveInfoHotspot, resolveTourScene, type PublicContentSnapshot } from '../../src/content';
+import { infoReferenceLabel, resolveInfoHotspot, resolveTourScene, type PublicContentSnapshot } from '../../src/content';
 import {
   getInfoHotspots,
   localize,
@@ -16,12 +16,14 @@ import DescriptionBlocks from '../DescriptionBlocks';
 import TourIcon from './TourIcon';
 
 function ReferenceLine({ hotspot, locale }: { readonly hotspot: InfoHotspot; readonly locale: Locale }) {
-  const label = localize(hotspot.reference.label, locale);
+  const reference = hotspot.reference;
+  const label = infoReferenceLabel(reference, locale);
+  if (!label) return null;
   return (
     <p className="info-reference">
       <strong>{message(locale, 'sourceLabel')}:</strong>
-      {hotspot.reference.url ? (
-        <a href={hotspot.reference.url} target="_blank" rel="noopener noreferrer">{label}</a>
+      {reference?.url ? (
+        <a href={reference.url} target="_blank" rel="noopener noreferrer">{label}</a>
       ) : <span>{label}</span>}
     </p>
   );

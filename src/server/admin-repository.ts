@@ -170,8 +170,8 @@ function hasImages(kind: ContentKind, data: Record<string, unknown>): boolean {
   return Array.isArray(data.images) && data.images.length > 0;
 }
 
-function hasSource(kind: ContentKind, data: Record<string, unknown>): boolean {
-  const value = kind === 'hotspot_contents' ? data.reference : data.source;
+function hasSource(data: Record<string, unknown>): boolean {
+  const value = data.source;
   if (!value || typeof value !== 'object') return false;
   const label = (value as { label?: unknown }).label;
   return Boolean(label && typeof label === 'object'
@@ -199,7 +199,7 @@ export async function getAdminTaskSummary(): Promise<AdminTaskSummary> {
       else if (!row.published_data) draftOnly += 1;
       if (!schemaFor(kind).safeParse(row.draft_data).success) incomplete += 1;
       if (!hasImages(kind, row.draft_data)) missingImages += 1;
-      if (!hasSource(kind, row.draft_data)) missingSources += 1;
+      if (kind !== 'hotspot_contents' && !hasSource(row.draft_data)) missingSources += 1;
     });
   });
   return { draftOnly, incomplete, archived, missingImages, missingSources };

@@ -231,7 +231,7 @@ export interface InfoHotspotDefinition extends HotspotBase {
 export interface InfoHotspot extends InfoHotspotDefinition {
   readonly title: LocalizedText;
   readonly description: LocalizedText;
-  readonly reference: InfoReference;
+  readonly reference?: InfoReference;
   readonly images: readonly InfoImage[];
 }
 

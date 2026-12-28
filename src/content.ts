@@ -88,7 +88,7 @@ export interface HotspotContent {
   readonly description: LocalizedContent;
   readonly sceneTitle?: LocalizedContent;
   readonly sceneDescription?: LocalizedContent;
-  readonly reference: ContentSource;
+  readonly reference?: ContentSource;
   readonly images: readonly ContentImage[];
 }
 
@@ -116,6 +116,41 @@ const sourceSchema = z.object({
   label: requiredLocalizedSchema,
   url: optionalUrlSchema
 });
+
+const placeholderInfoLabels = new Set(['ยังไม่ระบุแหล่งอ้างอิง', 'source pending', '-', '–', '—']);
+
+function cleanInfoReferenceLabel(value: string): string {
+  const label = value.trim();
+  return placeholderInfoLabels.has(label.toLowerCase()) ? '' : label;
+}
+
+const optionalInfoLabel = z.string().trim().max(12_000).default('');
+const infoReferenceSchema = z.object({
+  label: z.object({ th: optionalInfoLabel, en: optionalInfoLabel }).default({ th: '', en: '' }),
+  url: optionalUrlSchema
+}).nullish().transform((reference): ContentSource | undefined => {
+  if (!reference) return undefined;
+  const label = {
+    th: cleanInfoReferenceLabel(reference.label.th),
+    en: cleanInfoReferenceLabel(reference.label.en)
+  };
+  if (!label.th && !label.en && !reference.url) return undefined;
+  return { label, ...(reference.url ? { url: reference.url } : {}) };
+});
+
+export type InfoReferenceStatus = 'missing' | 'label' | 'link' | 'invalid';
+
+export function infoReferenceStatus(value: unknown): InfoReferenceStatus {
+  const parsed = infoReferenceSchema.safeParse(value);
+  if (!parsed.success) return 'invalid';
+  return parsed.data?.url ? 'link' : parsed.data ? 'label' : 'missing';
+}
+
+export function infoReferenceLabel(reference: ContentSource | undefined, locale: Locale): string {
+  return cleanInfoReferenceLabel(reference?.label[locale] ?? '')
+    || cleanInfoReferenceLabel(reference?.label[locale === 'th' ? 'en' : 'th'] ?? '')
+    || reference?.url || '';
+}
 
 const imageSchema = z.object({
   src: z.union([z.string().trim().startsWith('/'), z.url()]),
@@ -173,7 +208,7 @@ export const hotspotDataSchema = z.object({
   description: requiredLocalizedSchema,
   sceneTitle: requiredLocalizedSchema.optional(),
   sceneDescription: requiredLocalizedSchema.optional(),
-  reference: sourceSchema,
+  reference: infoReferenceSchema.optional(),
   images: z.array(imageSchema).min(1).max(12)
 });
 
@@ -209,10 +244,6 @@ const genericInfoDescription: LocalizedContent = {
   th: 'รายละเอียดของสถานที่นี้ยังอยู่ระหว่างการจัดทำ',
   en: 'Information about this place is being prepared.'
 };
-const pendingReference: ContentSource = {
-  label: { th: 'ยังไม่ระบุแหล่งอ้างอิง', en: 'Source pending' }
-};
-
 export function createFallbackHotspotContent(
   scene: TourScene,
   hotspot: InfoHotspotDefinition
@@ -225,7 +256,6 @@ export function createFallbackHotspotContent(
     description: genericInfoDescription,
     sceneTitle: scene.title,
     sceneDescription: scene.description,
-    reference: pendingReference,
     images: []
   };
 }
@@ -275,7 +305,6 @@ export function resolveInfoHotspot(
       ...hotspot,
       title: genericInfoTitle,
       description: genericInfoDescription,
-      reference: pendingReference,
       images: []
     };
   }

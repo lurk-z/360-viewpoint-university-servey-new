@@ -1077,7 +1077,6 @@ describe('tour configuration', () => {
       for (const locale of locales) {
         expect(parsed.title[locale].trim()).not.toBe('');
         expect(parsed.description[locale].trim()).not.toBe('');
-        expect(parsed.reference.label[locale].trim()).not.toBe('');
       }
     }
   });

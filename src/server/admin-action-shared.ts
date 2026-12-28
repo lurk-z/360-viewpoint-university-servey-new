@@ -32,7 +32,7 @@ export function actionFailure(error: unknown, fallback: string): AdminActionStat
   if (error instanceof AdminActionError) return { status: 'error', message: error.message };
   if (error instanceof DuplicateTourPlaceIdError) return { status: 'error', message: error.message };
   if (error instanceof z.ZodError) {
-    return { status: 'error', message: 'กรุณาตรวจสอบข้อมูลบังคับภาษาไทยและอังกฤษ รูปภาพ แหล่งอ้างอิง รูปแบบ URL และ Slug ให้ครบถ้วน' };
+    return { status: 'error', message: 'กรุณาตรวจข้อมูลบังคับภาษาไทย–อังกฤษ รูปภาพ แหล่งข้อมูลที่บังคับ และ Slug หากกรอก URL แหล่งอ้างอิง ให้ใช้ http:// หรือ https://' };
   }
   const code = typeof error === 'object' && error && 'code' in error ? String(error.code) : '';
   if (code === '23505') return { status: 'error', message: 'Slug นี้ถูกใช้งานแล้ว กรุณาใช้ Slug อื่น' };

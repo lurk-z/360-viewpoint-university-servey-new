@@ -43,7 +43,7 @@ export function buildKnowledgeDocuments(content: PublicContentSnapshot): Knowled
       text: `ACTIVITY ${item.slug}\nTH: ${item.title.th}\n${item.summary.th}\n${item.description.th}\nEN: ${item.title.en}\n${item.summary.en}\n${item.description.en}\nDATE: ${item.startDate ?? '-'} to ${item.endDate ?? '-'}`
     })),
     ...content.hotspots.filter((item) => !facultyManagedHotspots.has(item.hotspotId)).map((item): KnowledgeDocument => ({
-      citation: { id: item.id, kind: 'hotspot', title: item.title, url: sourceUrl(item.reference) },
+      citation: { id: item.id, kind: 'hotspot', title: item.title, url: item.reference?.url },
       sceneId: item.sceneId,
       text: `PLACE ${item.hotspotId} at scene ${item.sceneId}\nTH: ${item.title.th}\n${item.description.th}\nEN: ${item.title.en}\n${item.description.en}`
     }))

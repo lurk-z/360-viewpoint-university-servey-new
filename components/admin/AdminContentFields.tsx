@@ -61,6 +61,7 @@ export default function AdminContentFields({ kind, row, faculties = [], media = 
   const data = row?.draftData ?? {};
   const sourceData = contentSource(data, kind);
   const prefix = row?.id ?? `new-${kind}`;
+  const optionalReference = kind === 'hotspot_contents';
   const nameKey = kind === 'activities' || kind === 'hotspot_contents' ? 'title' : 'name';
   const supportsDescriptionList = kind === 'hotspot_contents' || kind === 'faculties';
   const [step, setStep] = useState(0);
@@ -78,10 +79,9 @@ export default function AdminContentFields({ kind, row, faculties = [], media = 
     localizedField(data, nameKey, 'th'),
     localizedField(data, nameKey, 'en'),
     localizedField(data, 'description', 'th'),
-    localizedField(data, 'description', 'en'),
-    localizedField(sourceData, 'label', 'th'),
-    localizedField(sourceData, 'label', 'en')
+    localizedField(data, 'description', 'en')
   ];
+  if (!optionalReference) requiredValues.push(localizedField(sourceData, 'label', 'th'), localizedField(sourceData, 'label', 'en'));
   if (kind !== 'hotspot_contents') requiredValues.push(localizedField(data, 'summary', 'th'), localizedField(data, 'summary', 'en'));
   if (kind === 'programs') requiredValues.push(localizedField(data, 'level', 'th'), localizedField(data, 'level', 'en'), localizedField(data, 'admission', 'th'), localizedField(data, 'admission', 'en'), row?.facultyId ?? '');
   if (kind === 'hotspot_contents') requiredValues.push(galleryImages[0]?.src ?? '');
@@ -142,8 +142,12 @@ export default function AdminContentFields({ kind, row, faculties = [], media = 
     <section className="admin-form-step" hidden={step !== 3}>
       <header><h3>รูปภาพและแหล่งข้อมูล</h3><p>เลือกรูปจาก Media Library แล้วใส่คำอธิบายรูปเพื่อการเข้าถึง</p></header>
       <AdminImageGalleryFields images={galleryImages} media={media} required={kind === 'faculties' || kind === 'hotspot_contents'} />
-      <TextField prefix={prefix} name="sourceLabelTh" label="ชื่อแหล่งข้อมูล (ไทย)" value={localizedField(sourceData, 'label', 'th')} required />
-      <TextField prefix={prefix} name="sourceLabelEn" label="Source name (English)" value={localizedField(sourceData, 'label', 'en')} required />
+      {optionalReference ? <p className="admin-field--wide admin-field-hint">
+        แหล่งอ้างอิงของ Info ไม่บังคับ หากไม่มีให้เว้นทั้งชื่อและ URL ระบบจะไม่แสดงส่วนนี้บนหน้าทัวร์
+        ถ้าเป็นข้อมูลที่สำรวจเอง สามารถระบุชื่อผู้จัดทำโดยไม่ต้องใส่ URL ได้
+      </p> : null}
+      <TextField prefix={prefix} name="sourceLabelTh" label={optionalReference ? 'ชื่อแหล่งข้อมูล (ไทย · ไม่บังคับ)' : 'ชื่อแหล่งข้อมูล (ไทย)'} value={localizedField(sourceData, 'label', 'th')} required={!optionalReference} />
+      <TextField prefix={prefix} name="sourceLabelEn" label={optionalReference ? 'Source name (English · optional)' : 'Source name (English)'} value={localizedField(sourceData, 'label', 'en')} required={!optionalReference} />
       <TextField prefix={prefix} name="sourceUrl" label="URL แหล่งข้อมูล (ถ้ามี)" type="url" value={contentField(sourceData, 'url')} />
     </section>
 

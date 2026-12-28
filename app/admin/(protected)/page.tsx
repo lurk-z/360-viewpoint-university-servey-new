@@ -36,7 +36,7 @@ export default async function AdminDashboardPage() {
           <a href="/admin/programs?status=draft"><strong>{tasks.draftOnly}</strong><span>ฉบับร่างที่ยังไม่เผยแพร่</span></a>
           <a href="/admin/places?status=pending"><strong>{tasks.incomplete}</strong><span>รายการข้อมูลไม่ครบ</span></a>
           <a href="/admin/media"><strong>{tasks.missingImages}</strong><span>รายการที่ยังไม่มีรูป</span></a>
-          <a href="/admin/system"><strong>{tasks.missingSources}</strong><span>รายการที่อ้างอิงไม่ครบ</span></a>
+          <a href="/admin/system"><strong>{tasks.missingSources}</strong><span>รายการที่ขาดอ้างอิงบังคับ</span></a>
           <a href="/admin/places?status=archived"><strong>{tasks.archived}</strong><span>รายการในคลัง</span></a>
         </div>
       </section>

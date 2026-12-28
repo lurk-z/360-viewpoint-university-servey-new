@@ -86,7 +86,7 @@ export default function AdminSystemOnboarding({
           <a href="/admin/places?status=pending"><strong>{tasks.incomplete}</strong><span>ข้อมูลไม่ครบ</span></a>
           <a href="/admin/programs?status=draft"><strong>{tasks.draftOnly}</strong><span>ฉบับร่าง</span></a>
           <a href="/admin/media"><strong>{tasks.missingImages}</strong><span>ยังไม่มีรูป</span></a>
-          <a href="/admin"><strong>{tasks.missingSources}</strong><span>อ้างอิงไม่ครบ</span></a>
+          <a href="/admin"><strong>{tasks.missingSources}</strong><span>อ้างอิงบังคับไม่ครบ</span></a>
         </div>
       ) : null}
       {!compact ? <footer><a href="/admin/help">เปิดคู่มือสำหรับผู้เริ่มต้น →</a><a href="/admin/backup">สำรองและนำเข้าข้อมูล →</a></footer> : null}

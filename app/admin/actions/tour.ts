@@ -57,7 +57,6 @@ async function syncInfoGeometryFromStructure(structure: z.infer<typeof tourStruc
         description: { th: 'กรุณากรอกรายละเอียดของสถานที่นี้ก่อนเผยแพร่', en: 'Please complete this place information before publishing.' },
         sceneTitle: definition.scene.title,
         sceneDescription: definition.scene.description,
-        reference: { label: { th: '', en: '' } },
         images: []
       },
       published_data: null,

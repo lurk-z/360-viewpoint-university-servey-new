@@ -84,7 +84,6 @@ export function getTourPlaceDraft(
     description: fallback.description,
     sceneTitle: fallback.sceneTitle,
     sceneDescription: fallback.sceneDescription,
-    reference: { label: { th: '', en: '' }, url: undefined },
     // A synced place must be reviewed in Admin and receive at least one explicit image before publishing.
     images: []
   };

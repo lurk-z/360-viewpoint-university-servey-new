@@ -283,6 +283,25 @@ test('Info hotspots open from a real mobile tap without opening after a drag', a
   await expect(page.locator('dialog.app-dialog[open]')).toHaveCount(0);
 });
 
+test('Info without a source shows the description without an empty reference box', async ({ page }) => {
+  const { reference: _reference, ...place } = executiveOfficeSnapshot.hotspots[0]!;
+  await page.route('**/api/content', (route) => route.fulfill({
+    json: { ...executiveOfficeSnapshot, hotspots: [place] }
+  }));
+  await page.goto('/?scene=fitmFloor3Point2', { waitUntil: 'domcontentloaded' });
+  const startButton = page.locator('.intro .primary-button');
+  await expect(startButton).toBeEnabled({ timeout: 60_000 });
+  await startButton.click();
+
+  const marker = page.locator('.info-hotspot[aria-label*="ห้องผู้บริหาร"], .info-hotspot[aria-label*="Executive Office"]').first();
+  await expect(marker).toBeVisible({ timeout: 15_000 });
+  if ((page.viewportSize()?.width ?? 0) <= 1024) await marker.tap();
+  else await marker.press('Enter');
+  const infoDialog = page.locator('dialog.app-dialog[open]');
+  await expect(infoDialog.locator('.info-description')).toContainText(/ข้อมูลห้องผู้บริหาร|Executive office content/);
+  await expect(infoDialog.locator('.info-reference')).toHaveCount(0);
+});
+
 test('executive office Info and downstairs arrow work from their exact FITM scene', async ({ page }) => {
   await page.route('**/api/content', async (route) => {
     await route.fulfill({ json: executiveOfficeSnapshot });
@@ -302,7 +321,7 @@ test('executive office Info and downstairs arrow work from their exact FITM scen
     expect(box).not.toBeNull();
     await page.touchscreen.tap((box?.x ?? 0) + (box?.width ?? 0) / 2, (box?.y ?? 0) + (box?.height ?? 0) / 2);
   } else {
-    await expect(marker.locator('.info-hotspot__glyph')).toHaveCSS('width', '26px');
+    await expect(marker.locator('.info-hotspot__glyph')).toHaveCSS('width', '38px');
     await marker.press('Enter');
   }
   const infoDialog = page.locator('dialog.app-dialog[open]');
@@ -311,6 +330,7 @@ test('executive office Info and downstairs arrow work from their exact FITM scen
   await expect(infoDialog.locator('.info-description').getByRole('listitem')).toHaveCount(2);
   await expect(infoDialog.locator('.info-description').getByRole('listitem').first()).toHaveText(/ติดต่อสำนักงาน|Contact the office/);
   await expect(infoDialog.locator('.info-description')).toHaveCSS('font-size', '18px');
+  await expect(infoDialog.locator('.info-reference')).toContainText(/ข้อมูลทดสอบ|Test data/);
   await page.keyboard.press('Escape');
 
   await page.goto('/?scene=fitmFloor3Point5', { waitUntil: 'domcontentloaded' });

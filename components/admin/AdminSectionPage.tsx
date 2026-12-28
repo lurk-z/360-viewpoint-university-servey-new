@@ -1,6 +1,6 @@
 import AdminContentEditor from './AdminContentEditor';
 import AdminProgramTagDrafting from './AdminProgramTagDrafting';
-import { hotspotDataSchema, programDataSchema, type ContentKind } from '../../src/content';
+import { hotspotDataSchema, infoReferenceStatus, programDataSchema, type ContentKind } from '../../src/content';
 import { listAdminContent } from '../../src/server/admin-repository';
 import { requireAdmin } from '../../src/server/auth';
 import { loadContentMediaLibrary } from '../../src/server/content-media-library';
@@ -91,7 +91,9 @@ export default async function AdminSectionPage({
         orphaned: !row.sceneId
           || !tourProject?.installed
           || !isTourPlaceLink(row.id, row.sceneId, tourProject.draft.scenes),
-        draftReady: hotspotDataSchema.safeParse(row.draftData).success
+        draftReady: hotspotDataSchema.safeParse(row.draftData).success,
+        draftReference: infoReferenceStatus(row.draftData.reference),
+        publishedReference: row.publishedData ? infoReferenceStatus(row.publishedData.reference) : undefined
       }]))
     : undefined;
   const missingProgramTagCount = config.kind === 'programs'
