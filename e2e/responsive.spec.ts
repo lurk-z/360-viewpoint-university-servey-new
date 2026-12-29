@@ -172,13 +172,14 @@ test('same-version structure signature refreshes arrows without losing the curre
   await expect(page.locator('#tour-viewer .psv-container[data-playwright-viewer-instance="preserve-me"]')).toBeVisible();
 });
 
-test('compact tour UI keeps the panorama clear and opens one panel at a time', async ({ page }) => {
+test('compact tour UI keeps the panorama clear and opens one panel at a time', async ({ page }, testInfo) => {
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   const startButton = page.locator('.intro .primary-button');
   await expect(startButton).toBeEnabled({ timeout: 60_000 });
   await startButton.click();
   const viewport = page.viewportSize();
   const compactUi = (viewport?.width ?? 0) <= 1024;
+  const phoneUi = testInfo.project.name.startsWith('mobile');
 
   if (!compactUi) {
     await expect(page.locator('.compact-tour-dock')).toBeHidden();
@@ -189,11 +190,11 @@ test('compact tour UI keeps the panorama clear and opens one panel at a time', a
   const headerBox = await page.locator('.app-header').boundingBox();
   const summaryBox = await page.locator('.compact-scene-summary').boundingBox();
   const dockBox = await page.locator('.compact-tour-dock').boundingBox();
-  const previewBox = await page.locator('.persistent-tour-map').boundingBox();
   expect(headerBox?.height ?? 0).toBeLessThanOrEqual(56);
   expect(summaryBox?.height ?? 0).toBeLessThanOrEqual(42);
   expect(dockBox?.height ?? 0).toBeLessThanOrEqual(60);
-  expect(previewBox?.width ?? 0).toBeLessThanOrEqual((viewport?.width ?? 0) <= 600 ? 160 : 200);
+  if (phoneUi) await expect(page.locator('.persistent-tour-map')).toHaveCount(0);
+  else expect((await page.locator('.persistent-tour-map').boundingBox())?.width ?? 0).toBeLessThanOrEqual(200);
   await expect(page.locator('.scene-panel')).toBeHidden();
   await expect(page.locator('.control-rail')).toBeHidden();
 
@@ -222,8 +223,11 @@ test('compact tour UI keeps the panorama clear and opens one panel at a time', a
 
   await dockButtons.nth(3).click();
   await expect(chatPanel).toBeHidden();
-  await expect(page.locator('.persistent-tour-map')).toBeVisible();
-  await expect(page.locator('.persistent-tour-map')).toHaveClass(/is-preview/);
+  if (phoneUi) await expect(page.locator('.persistent-tour-map')).toHaveCount(0);
+  else {
+    await expect(page.locator('.persistent-tour-map')).toBeVisible();
+    await expect(page.locator('.persistent-tour-map')).toHaveClass(/is-preview/);
+  }
 
   const menuToggle = page.locator('.header-menu-toggle');
   await menuToggle.click();
@@ -577,7 +581,7 @@ test('admin login links to registration even when new requests are closed', asyn
   await expect(page).toHaveURL(/\/admin\/login$/);
 });
 
-test('narrow mobile can hide the map preview and use registration with enlarged text', async ({ page }, testInfo) => {
+test('narrow mobile keeps the map closed initially and supports registration with enlarged text', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'mobile', 'Uses a narrow touch viewport');
   await page.setViewportSize({ width: 320, height: 700 });
   await page.goto('/', { waitUntil: 'domcontentloaded' });
@@ -585,10 +589,13 @@ test('narrow mobile can hide the map preview and use registration with enlarged 
   await expect(start).toBeEnabled({ timeout: 60_000 });
   await start.click();
   const map = page.locator('#persistent-tour-map');
-  await expect(map).toHaveClass(/is-preview/);
+  const mapToggle = page.locator('.compact-tour-dock').getByRole('button', { name: /^(แผนที่|Map)$/ });
+  await expect(map).toHaveCount(0);
+  await expect(mapToggle).toHaveAttribute('aria-expanded', 'false');
+  await mapToggle.click();
+  await expect(map).toHaveClass(/is-panel/);
   await map.getByRole('button', { name: /^(ปิดแผนที่|Close map)$/ }).click();
   await expect(map).toHaveCount(0);
-  const mapToggle = page.locator('.compact-tour-dock').getByRole('button', { name: /^(แผนที่|Map)$/ });
   await expect(mapToggle).toBeFocused();
   await mapToggle.click();
   await expect(map).toHaveClass(/is-panel/);
@@ -602,28 +609,35 @@ test('narrow mobile can hide the map preview and use registration with enlarged 
   await expect(page.getByRole('heading', { name: 'สมัครเป็นผู้ดูแล' })).toBeVisible();
 });
 
-test('map follows the virtual visitor, fills its panel, and expands without a white border', async ({ page }) => {
+test('map follows the virtual visitor, fills its panel, and expands without a white border', async ({ page }, testInfo) => {
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   const startButton = page.getByRole('button', { name: /เริ่มเยี่ยมชม|Start the tour/ });
   await expect(startButton).toBeEnabled({ timeout: 60_000 });
   await startButton.click();
 
   const mapPanel = page.locator('.persistent-tour-map');
-  await expect(mapPanel).toBeVisible();
-  expect(await mapPanel.evaluate((element) => getComputedStyle(element).borderTopWidth)).toBe('0px');
-  const mapBox = await mapPanel.boundingBox();
   const viewport = page.viewportSize();
   const compactUi = (viewport?.width ?? 0) <= 1024;
+  const phoneUi = testInfo.project.name.startsWith('mobile');
   const closeMap = mapPanel.getByRole('button', { name: /^(ปิดแผนที่|Close map)$/ });
   const mapToggle = compactUi
     ? page.locator('.compact-tour-dock').getByRole('button', { name: /^(แผนที่|Map)$/ })
     : page.locator('.control-rail').getByRole('button', { name: /^(เปิดแผนที่|Open map|ปิดแผนที่|Close map)$/ });
+  if (phoneUi) {
+    await expect(mapPanel).toHaveCount(0);
+    await mapToggle.click();
+  }
+  await expect(mapPanel).toBeVisible();
+  expect(await mapPanel.evaluate((element) => getComputedStyle(element).borderTopWidth)).toBe('0px');
+  const mapBox = await mapPanel.boundingBox();
   if (compactUi) {
-    await expect(mapPanel).toHaveClass(/is-preview/);
-    await expect(mapPanel.locator('.mobile-map-preview__marker')).toBeVisible();
-    await expect(mapPanel.locator('.leaflet-container')).toHaveCount(0);
-    expect(mapBox?.width ?? 0).toBeLessThanOrEqual((viewport?.width ?? 0) <= 600 ? 160 : 200);
-    await page.locator('.map-preview-trigger').click();
+    if (!phoneUi) {
+      await expect(mapPanel).toHaveClass(/is-preview/);
+      await expect(mapPanel.locator('.mobile-map-preview__marker')).toBeVisible();
+      await expect(mapPanel.locator('.leaflet-container')).toHaveCount(0);
+      expect(mapBox?.width ?? 0).toBeLessThanOrEqual(200);
+      await page.locator('.map-preview-trigger').click();
+    }
     await expect(mapPanel).toHaveClass(/is-panel/);
     const panelBox = await mapPanel.boundingBox();
     expect(panelBox?.width ?? 0).toBeGreaterThan((viewport?.width ?? 0) * 0.9);

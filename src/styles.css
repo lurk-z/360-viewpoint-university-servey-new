@@ -3962,6 +3962,13 @@ svg {
   }
 }
 
+/* Match usePhoneTourUi so the initial map stays hidden before hydration. */
+@media (max-width: 600px), (max-width: 1024px) and (max-height: 520px) and (orientation: landscape) {
+  .persistent-tour-map[data-unrequested] {
+    display: none;
+  }
+}
+
 @media (max-width: 600px) {
   .persistent-tour-map.is-preview {
     width: 148px;

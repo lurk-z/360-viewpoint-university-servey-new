@@ -107,7 +107,7 @@ test('keeps secondary features on demand and recovers from a panorama request fa
   page.on('pageerror', (error) => unhandledErrors.push(error.message));
   const { requests, requestedAtStart } = await start(page, { delayMs: 650, failOnce: true });
   expect(requestedAtStart).toBe(false);
-  await expect(page.locator('.mobile-map-preview')).toBeVisible();
+  await expect(page.locator('#persistent-tour-map')).toHaveCount(0);
   expect(requests()).toBe(0);
   await tap(page, nextId);
   await expect(page.locator('[data-scene-load="loading"]')).toBeVisible();
@@ -118,8 +118,14 @@ test('keeps secondary features on demand and recovers from a panorama request fa
   await expect(title(page)).toHaveText(nextTitle);
   await expect(page.locator('[data-scene-load]')).toHaveCount(0);
   expect(requests()).toBe(2);
-  await page.locator('.map-preview-trigger').click();
+  const mapToggle = page.locator('.compact-tour-dock').getByRole('button', { name: 'แผนที่', exact: true });
+  await expect(mapToggle).toHaveAttribute('aria-expanded', 'false');
+  await mapToggle.click();
   await expect(page.locator('.leaflet-container')).toBeVisible();
+  await expect(mapToggle).toHaveAttribute('aria-expanded', 'true');
+  await page.locator('#persistent-tour-map').getByRole('button', { name: 'ปิดแผนที่', exact: true }).click();
+  await expect(page.locator('#persistent-tour-map')).toHaveCount(0);
+  await expect(mapToggle).toBeFocused();
   expect(unhandledErrors).toEqual([]);
 });
 
@@ -157,7 +163,7 @@ test('shows the AI route on the lightweight map and advances to the destination'
   await guide.getByRole('button', { name: 'ฉากถัดไป' }).click();
   await expect(title(page)).toHaveText(destinationTitle);
   await guide.getByRole('button', { name: 'ยกเลิกการพาทัวร์' }).click();
-  await expect(page.locator('.mobile-map-preview polyline')).toHaveCount(0);
+  await expect(page.locator('#persistent-tour-map')).toHaveCount(0);
 });
 
 test('uses a larger Info icon on desktop and opens the dialog only on interaction', async ({ page }, info) => {

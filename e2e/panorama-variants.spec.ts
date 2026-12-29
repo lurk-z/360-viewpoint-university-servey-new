@@ -29,9 +29,9 @@ for (const failVariant of [false, true]) {
     expect(requests).toEqual(compact ? failVariant ? [variantPath, originalPath] : [variantPath] : [originalPath]);
     await page.locator('.intro .primary-button').click();
     if (compact) {
-      await expect(page.locator('.mobile-map-preview')).toBeVisible();
+      await expect(page.locator('#persistent-tour-map')).toHaveCount(0);
       await expect(page.locator('.leaflet-container')).toHaveCount(0);
-      await page.locator('.map-preview-trigger').click();
+      await page.locator('.compact-tour-dock button[aria-expanded]').filter({ hasText: /^(แผนที่|Map)$/ }).click();
     }
     await expect(page.locator('.leaflet-container')).toBeVisible();
   });

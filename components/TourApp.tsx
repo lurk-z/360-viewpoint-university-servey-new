@@ -46,7 +46,7 @@ import TourIntro from './tour/TourIntro';
 import TourScenePanel from './tour/TourScenePanel';
 import TourControls, { type CompactTourOverlay } from './tour/TourControls';
 import GuidedTourBar from './tour/GuidedTourBar';
-import { useCompactTourUi } from './tour/useCompactTourUi';
+import { useCompactTourUi, usePhoneTourUi } from './tour/useCompactTourUi';
 import { useGuidedTour } from './tour/useGuidedTour';
 import useOfflineTourCache from './tour/useOfflineTourCache';
 import useDevelopmentArrowPreview from './tour/useDevelopmentArrowPreview';
@@ -105,6 +105,7 @@ export default function TourApp({ initialTourStructure, initialSceneId, lockTour
     activateTourStructure(runtimeScenes, activeTourStructure.map);
   }
   const compactTourUi = useCompactTourUi();
+  const phoneTourUi = usePhoneTourUi();
   const overlayController = useTourOverlayController(compactTourUi);
   const locale = useTourStore((state) => state.locale);
   const currentSceneId = useTourStore((state) => state.currentSceneId);
@@ -138,6 +139,7 @@ export default function TourApp({ initialTourStructure, initialSceneId, lockTour
     headerMenuOpen,
     mapExpanded,
     mapHidden,
+    mapOpened,
     openMap,
     closeMap,
     setCompactOverlay,
@@ -232,7 +234,9 @@ export default function TourApp({ initialTourStructure, initialSceneId, lockTour
     : compactTourUi
       ? compactOverlay === 'map' ? 'panel' : 'preview'
       : desktopMapReady ? 'panel' : 'preview';
-  const mapControlOpen = !mapHidden && mapMode !== 'preview';
+  const mapUnrequested = !mapOpened && !guidedTour;
+  const mapVisible = !mapHidden && !(phoneTourUi && mapUnrequested);
+  const mapControlOpen = mapVisible && mapMode !== 'preview';
 
   useEffect(() => {
     if (!ready || introOpen || compactTourUi || mapHidden || desktopMapReady) return;
@@ -514,8 +518,9 @@ export default function TourApp({ initialTourStructure, initialSceneId, lockTour
           />
           <div className="viewer-vignette" aria-hidden="true" />
 
-          {!mapHidden ? <aside
+          {mapVisible ? <aside
             id="persistent-tour-map"
+            data-unrequested={mapUnrequested || undefined}
             className={`persistent-tour-map is-${mapMode}${mapExpanded ? ' is-expanded' : ''}${compactMapHidden ? ' is-compact-hidden' : ''}`}
             aria-labelledby="persistent-map-title"
             aria-hidden={compactMapHidden || undefined}
@@ -588,7 +593,7 @@ export default function TourApp({ initialTourStructure, initialSceneId, lockTour
             introOpen={introOpen}
             chatOpen={chatOpen}
             mapControlOpen={mapControlOpen}
-            mapHidden={mapHidden}
+            mapHidden={!mapVisible}
             compactMapButtonRef={compactMapButtonRef}
             desktopMapButtonRef={desktopMapButtonRef}
             developmentArrowTool={developmentArrowTool}

@@ -10,6 +10,7 @@ interface TourOverlayState {
   readonly headerMenuOpen: boolean;
   readonly mapExpanded: boolean;
   readonly mapHidden: boolean;
+  readonly mapOpened: boolean;
 }
 
 type TourOverlayAction =
@@ -28,7 +29,8 @@ const initialState: TourOverlayState = {
   chatMounted: false,
   headerMenuOpen: false,
   mapExpanded: false,
-  mapHidden: false
+  mapHidden: false,
+  mapOpened: false
 };
 
 function reducer(state: TourOverlayState, action: TourOverlayAction): TourOverlayState {
@@ -42,6 +44,7 @@ function reducer(state: TourOverlayState, action: TourOverlayAction): TourOverla
       compactOverlay: action.compact ? 'map' : state.compactOverlay,
       desktopChatOpen: false,
       mapHidden: false,
+      mapOpened: true,
       mapExpanded: action.expanded
     };
     case 'close-map': return {
